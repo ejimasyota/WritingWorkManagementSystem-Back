@@ -20,6 +20,7 @@
 require_once __DIR__ . '/../Common/Database.php';
 require_once __DIR__ . '/../Common/CharacterAffiliation.php';
 require_once __DIR__ . '/../Common/HtmlDocument.php';
+require_once __DIR__ . '/../Common/MarkdownDocument.php';
 require_once __DIR__ . '/../Common/NarrativeText.php';
 // 2. ログ出力クラス
 require_once __DIR__ . '/../Common/Logger.php';
@@ -2273,16 +2274,17 @@ function ExportWordDocument(
 }
 
 /**
- * HTML形式の作品資料生成処理
+ * HTML・Markdown形式の作品資料生成処理
  *
  * @return array{FileData:string,FileName:string,MimeType:string}
  */
-function ExportHtml(
+function ExportStructuredDocument(
     ExportItemData $ExportData,
     array $ExportItems,
     bool $NewLine,
     string $FontName,
-    bool $IncludeCover
+    bool $IncludeCover,
+    bool $Markdown
 ): array {
     /* ------------------------------
      * 1. 事前処理
@@ -2299,7 +2301,8 @@ function ExportHtml(
     // 3. 出力項目の判定
     $ShouldExport = static fn(string $Key): bool => !$ExportItems || in_array($Key, $ExportItems, true);
     // 4. 詳細表の作成
-    $DetailTable = static function (array $Rows) use ($Value, $Escape): string {
+    $DetailTable = static function (array $Rows) use ($Value, $Escape, $Markdown, $NewLine): string {
+        if ($Markdown) return MarkdownDocument::Table(['項目', '値'], $Rows, $NewLine);
         $Html = '<table class="detail"><tbody>';
         foreach ($Rows as [$Label, $Content]) {
             $Html .= '<tr><th scope="row">' . $Escape($Label) . '</th><td>' . $Value($Content) . '</td></tr>';
@@ -2307,7 +2310,8 @@ function ExportHtml(
         return $Html . '</tbody></table>';
     };
     // 5. 一覧表の作成
-    $ListTable = static function (array $Headers, array $Rows) use ($Value, $Escape): string {
+    $ListTable = static function (array $Headers, array $Rows) use ($Value, $Escape, $Markdown, $NewLine): string {
+        if ($Markdown) return MarkdownDocument::Table($Headers, $Rows, $NewLine);
         $Html = '<div class="listing-scroll" role="region" aria-label="一覧表" tabindex="0"><table class="listing"><thead><tr>';
         foreach ($Headers as $Header) $Html .= '<th scope="col">' . $Escape($Header) . '</th>';
         $Html .= '</tr></thead><tbody>';
@@ -2318,14 +2322,15 @@ function ExportHtml(
         }
         return $Html . '</tbody></table></div>';
     };
-    // 6. 登録画像と説明文を出力（画像はHTMLへ埋め込み、ダウンロード後も表示する）
-    $ImageHtml = static function ($ImgList, $ImgPath) use ($Escape): string {
+    // 6. HTMLでは画像を埋め込み、Markdownでは画像の説明を表に出力する
+    $RenderImages = static function ($ImgList, $ImgPath) use ($Escape, $Markdown, $DetailTable): string {
         $Images = ImageList::Parse($ImgList, $ImgPath);
         $UploadsRoot = ReturnImgPath();
         if (empty($Images) || $UploadsRoot === false) return '';
         $UploadsRootNorm = rtrim($UploadsRoot, DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR;
         $AllowedMimeTypes = ['image/png', 'image/jpeg', 'image/gif', 'image/webp'];
         $Html = '';
+        $Captions = [];
         foreach ($Images as $Index => $Image) {
             // Word出力と同様、Uploads配下の実ファイルのみを対象にする
             $RealPath = realpath(__DIR__ . '/../../' . ltrim($Image['Path'], '/'));
@@ -2335,23 +2340,31 @@ function ExportHtml(
             }
             $Size = @getimagesize($RealPath);
             if ($Size === false || !in_array($Size['mime'] ?? '', $AllowedMimeTypes, true)) continue;
-            $Binary = @file_get_contents($RealPath);
-            if ($Binary === false) continue;
-
-            $Src = 'data:' . $Size['mime'] . ';base64,' . base64_encode($Binary);
             $Caption = ($Index === 0 ? '代表画像' : ($Index + 1) . '枚目')
                 . ($Image['Caption'] !== '' ? '：' . $Image['Caption'] : '');
+            if ($Markdown) {
+                $Captions[] = ['画像', $Caption];
+                continue;
+            }
+            $Binary = @file_get_contents($RealPath);
+            if ($Binary === false) continue;
+            $Src = 'data:' . $Size['mime'] . ';base64,' . base64_encode($Binary);
             $Html .= '<figure><img src="' . $Src . '" alt="' . $Escape($Caption) . '">'
                 . '<figcaption>' . $Escape($Caption) . '</figcaption></figure>';
         }
+        if ($Markdown) return $Captions ? $DetailTable($Captions) : '';
         return $Html === '' ? '' : '<div class="images">' . $Html . '</div>';
     };
     // 7. 表示名を取得（既存のヘルパーを使用）
     $Display = static fn($V) => DisplayValue($V);
     // 8. 節の生成と目次の収集
     $NavigationItems = [['Id' => 'work', 'Title' => '作品概要', 'Count' => null]];
-    $Section = static function (string $Key, string $Title, array $Rows, callable $Render) use ($ShouldExport, $Escape, &$NavigationItems): string {
+    $Section = static function (string $Key, string $Title, array $Rows, callable $Render) use ($ShouldExport, $Escape, $Markdown, &$NavigationItems): string {
         if (!$ShouldExport($Key)) return '';
+        if ($Markdown) {
+            return MarkdownDocument::Heading($Title, 2)
+                . ($Rows ? implode('', array_map($Render, $Rows)) : "データがありません\n\n");
+        }
         $Id = 'section-' . $Key;
         $NavigationItems[] = ['Id' => $Id, 'Title' => $Title, 'Count' => count($Rows)];
         $Html = '<section id="' . $Escape($Id) . '" class="document-section">'
@@ -2362,22 +2375,156 @@ function ExportHtml(
         return $Html . '</section>';
     };
     // 9. 汎用の詳細セクション
-    $SimpleSection = static function (string $Key, string $Title, array $Rows, array $Fields, ?array $ImageFields = null) use ($Section, $DetailTable, $ImageHtml, $Display): string {
-        return $Section($Key, $Title, $Rows, static function ($Row) use ($Fields, $ImageFields, $DetailTable, $ImageHtml, $Display) {
-            $Pairs = [];
-            foreach ($Fields as $Label => $Field) {
-                $Pairs[] = [$Label, is_callable($Field) ? $Field($Row) : (str_starts_with($Field, '!') ? $Display($Row[substr($Field, 1)] ?? null) : ($Row[$Field] ?? null))];
+    $SimpleSection = static function (string $Key, string $Title, array $Rows, array $Fields, ?array $ImageFields = null) use ($Section, $DetailTable, $ListTable, $RenderImages, $Display, $Markdown, $ShouldExport): string {
+        if (!$ShouldExport($Key)) return '';
+        $Values = static function (array $Row) use ($Fields, $Display): array {
+            $Values = [];
+            foreach ($Fields as $Field) {
+                $Values[] = is_callable($Field) ? $Field($Row) : (str_starts_with($Field, '!') ? $Display($Row[substr($Field, 1)] ?? null) : ($Row[$Field] ?? null));
             }
-            $Html = $DetailTable($Pairs);
-            if ($ImageFields) $Html .= $ImageHtml($Row[$ImageFields[0]] ?? null, $Row[$ImageFields[1]] ?? null);
+            return $Values;
+        };
+        if ($Markdown && $Rows && !$ImageFields) {
+            return MarkdownDocument::Heading($Title, 2)
+                . $ListTable(array_keys($Fields), array_map($Values, $Rows));
+        }
+        return $Section($Key, $Title, $Rows, static function ($Row) use ($Fields, $ImageFields, $DetailTable, $RenderImages, $Values) {
+            $Html = $DetailTable(array_map(null, array_keys($Fields), $Values($Row)));
+            if ($ImageFields) $Html .= $RenderImages($Row[$ImageFields[0]] ?? null, $Row[$ImageFields[1]] ?? null);
             return $Html;
         });
     };
 
     /* ------------------------------
-     * 2. HTML文書の生成
+     * 2. 作品資料の本文を生成
      * ------------------------------*/
     $WorkTitle = $ExportData->WorkInfo->WorkTitle;
+    $Body = '';
+
+    if ($Markdown) {
+        $Body = MarkdownDocument::Heading($WorkTitle . ' 作品資料');
+        if ($IncludeCover) $Body .= '作成日 ' . date('Y年m月d日') . "\n\n";
+    } elseif ($IncludeCover) {
+        $Body .= '<header class="cover"><p class="cover-eyebrow">作品資料</p>'
+            . '<h1>' . $Escape($WorkTitle) . '</h1>'
+            . '<div class="cover-date">作成日 ' . $Escape(date('Y年m月d日')) . '</div></header>';
+    }
+
+
+    // 1. 作品情報（元のWord出力と同様、常に出力）
+    $WorkTable = $DetailTable([
+        ['作品名', $Display($WorkTitle)],
+        ['ストーリー開始時の年月日', $ExportData->WorkInfo->SettingDate],
+        ['テーマ', $ExportData->WorkInfo->Theme],
+        ['概要', $ExportData->WorkInfo->Description],
+    ]);
+    $Body .= $Markdown
+        ? MarkdownDocument::Heading('作品概要', 2) . $WorkTable
+        : '<section id="work" class="document-section"><div class="section-heading"><h2>作品概要</h2></div><div class="record">'
+            . $WorkTable . '</div></section>';
+
+    // 2. キャラクター一覧
+    $PowerNames = $ExportData->AbilityNameMaps['PowerNameById'] ?? [];
+    $WeaponNames = $ExportData->AbilityNameMaps['WeaponNameById'] ?? [];
+    $MoveNames = $ExportData->AbilityNameMaps['MoveNameById'] ?? [];
+    $Body .= $Section('Characters', 'キャラ一覧', $ExportData->CharaInfo, static function ($C) use ($DetailTable, $RenderImages, $Display, $PowerNames, $WeaponNames, $MoveNames) {
+        return $DetailTable([
+            ['キャラ名', $Display($C['CharaName'])], ['フリガナ', $C['Furigana']], ['ニックネーム', $C['NickName']],
+            ['二つ名', $C['Alias']], ['性別', CodeLabel::Get('Gender', $C['Gender'])],
+            ['生年月日', $C['BirthDate']], ['没年月日', $C['DeathDate']], ['死因', $C['CauseOfDeath']],
+            ['年齢', $C['Age']], ['身長', $C['Height']], ['体重', $C['Weight']],
+            ['血液型', CodeLabel::Get('BloodType', $C['BloodType'])], ['種族', $C['RaceName']],
+            ['タグ', $C['TagNames']],
+            ['能力', FormatSkillNames('Powers', 'PowerId', $C['Powers'], $PowerNames)],
+            ['武器', FormatSkillNames('Weapons', 'WeaponId', $C['Weapons'], $WeaponNames)],
+            ['技', FormatSkillNames('Moves', 'MoveId', $C['Moves'], $MoveNames)],
+            ['所属履歴', CharacterAffiliation::FormatLines($C['Affiliations'] ?? null)],
+            ['好き', EntryTable::FormatLines('Character', 'Likes', $C['Likes'])],
+            ['嫌い', EntryTable::FormatLines('Character', 'Dislikes', $C['Dislikes'])],
+            ['地雷', EntryTable::FormatLines('Character', 'Landmine', $C['Landmine'])],
+            ['長所', EntryTable::FormatLines('Character', 'StrongPoint', $C['StrongPoint'])],
+            ['短所', EntryTable::FormatLines('Character', 'WeakPoint', $C['WeakPoint'])],
+            ['役割', $C['RoleInfo']], ['癖', EntryTable::FormatLines('Character', 'Habit', $C['Habit'])],
+            ['口癖', $C['VerbalTic']], ['趣味', EntryTable::FormatLines('Character', 'Hobby', $C['Hobby'])],
+            ['性格', $C['Personality']], ['出身地', $C['BirthplaceName']],
+            ['生い立ち', $C['Biography']], ['目的', $C['Purpose']], ['思想・信念', $C['Belief']],
+            ['一人称', EntryTable::FormatLines('Character', 'FirstPerson', $C['FirstPerson'])],
+            ['二人称', EntryTable::FormatLines('Character', 'SecondPerson', $C['SecondPerson'])],
+            ['モデル', $C['Model']], ['身体備考', $C['AppearanceRemarks']],
+            ['変遷', EntryTable::FormatLines('Character', 'Transition', $C['Transition'])],
+            ['検討中・未確定の設定', $C['PendingSetting']], ['備考', $C['Note']],
+        ]) . $RenderImages($C['ImgList'] ?? null, $C['ImgPath'] ?? null);
+    });
+
+    // 3. 経歴一覧（キャラ単位でグループ化）
+    $Biographies = [];
+    foreach ($ExportData->BiographyInfo as $Bio) $Biographies[(string)$Bio['CharaId']][] = $Bio;
+    $Body .= $Section('Biographies', '経歴一覧', $Biographies, static function ($Rows) use ($DetailTable, $ListTable, $Display) {
+        $TableRows = [];
+        foreach ($Rows as $B) $TableRows[] = [$Display($B['EventDate']), $Display($B['Age']), $B['Content']];
+        return $DetailTable([['キャラ名', $Display($Rows[0]['CharaName'])]])
+            . $ListTable(['日付', '年齢', '内容'], $TableRows);
+    });
+
+    // 4〜13. 各種マスタ
+    $Body .= $SimpleSection('Calendars', '元号一覧', $ExportData->CalendarInfo, ['元号名'=>'!EraName','開始年'=>'StartYear','終了年'=>'EndYear','概要'=>'Description']);
+    $Body .= $SimpleSection('Buildings', '建物一覧', $ExportData->BuildInfo, ['建物名'=>'!BuildName','建設日'=>'BuildDate','高さ'=>'Height','面積'=>'Area','概要'=>'Description'], ['ImgList','ImgPath']);
+    $Body .= $SimpleSection('Stages', '舞台一覧', $ExportData->StageInfo, ['舞台名'=>'!StageName','舞台区分'=>static fn($R)=>CodeLabel::Get('StageType',$R['StageType']),'上位舞台'=>'ParentPath','人口'=>'Population','面積'=>'AreaSize','概要'=>'Description'], ['ImgList','ImgPath']);
+    $Body .= $SimpleSection('Organizations', '組織一覧', $ExportData->OrgInfo, ['組織名'=>'!OrgName','リーダー'=>'CharaName','設立日'=>'FoundedDate','人数'=>'PeopleNum','目的'=>'Purpose','活動内容'=>'Activity','本拠地'=>'BuildName','備考'=>'Note'], ['ImgList','ImgPath']);
+    $Body .= $SimpleSection('Classes', '階級一覧', $ExportData->ClassInfo, ['階級名'=>'!ClassName','所属組織'=>'OrgName','順位'=>'RankOrder','概要'=>'Description']);
+    $Body .= $SimpleSection('Teams', 'チーム一覧', $ExportData->TeamInfo, ['チーム名'=>'!TeamName','リーダー'=>'CharaName','設立日'=>'FoundedDate','人数'=>'PeopleNum','所属組織'=>'OrgName','概要'=>'Description'], ['ImgList','ImgPath']);
+    $Body .= $SimpleSection('Races', '種族一覧', $ExportData->RaceInfo, ['種族名'=>'!RaceName','概要'=>'Description','身体特徴'=>static fn($R)=>EntryTable::FormatLines('Race','PhysicalFeature',$R['PhysicalFeature'])]);
+    $Tags = $ExportData->TagInfo ?? $ExportData->TagMasterInfo ?? [];
+    $Body .= $SimpleSection('Tags', 'タグ一覧', $Tags, ['タグ名'=>'!TagName','備考'=>'Description']);
+    $Body .= $SimpleSection('Powers', '能力一覧', $ExportData->PowerInfo, ['能力名'=>'!PowerName','概要'=>'Description','発動条件'=>static fn($R)=>EntryTable::FormatLines('Power','Conditions',$R['Conditions']),'代償・副作用'=>static fn($R)=>EntryTable::FormatLines('Power','Risk',$R['Risk'])]);
+    $Body .= $SimpleSection('Weapons', '武器一覧', $ExportData->WeaponInfo, ['武器名'=>'!WeaponName','概要'=>'Description'], ['ImgList','ImgPath']);
+    $Body .= $SimpleSection('Items', 'アイテム一覧', $ExportData->ItemInfo, ['道具名'=>'!ItemName','概要'=>'Description'], ['ImgList','ImgPath']);
+    $Body .= $SimpleSection('Moves', '技一覧', $ExportData->MoveInfo, ['技名'=>'!MoveName','関連能力'=>'PowerName','概要'=>'Description','発動条件'=>static fn($R)=>EntryTable::FormatLines('Move','Conditions',$R['Conditions']),'代償・副作用'=>static fn($R)=>EntryTable::FormatLines('Move','Risk',$R['Risk'])]);
+
+    // 14. 年表一覧（詳細情報と関連名称解決も出力）
+    $CharaMap = $ExportData->TimelineEventNameMaps['CharaNameMap'] ?? [];
+    $StageMap = $ExportData->TimelineEventNameMaps['StageNameMap'] ?? [];
+    $BuildMap = $ExportData->TimelineEventNameMaps['BuildNameMap'] ?? [];
+    $Body .= $Section('Timelines', '年表一覧', $ExportData->TimelineInfo, static function ($Time) use ($DetailTable, $ListTable, $ExportData, $Display, $CharaMap, $StageMap, $BuildMap) {
+        $Html = $DetailTable([
+            ['出来事タイトル', $Display($Time['Title'])], ['元号', $Time['EraName']],
+            ['開始日', $Time['EventDate']], ['終了日', $Time['EndDate']], ['内容', $Time['Content']]
+        ]);
+        $Events = $ExportData->TimelineEventInfo[(string)$Time['TimeId']] ?? [];
+        if (!$Events) return $Html . $DetailTable([['年表詳細', null]]);
+        $Rows = [];
+        foreach ($Events as $Event) {
+            $Start = trim(($Event['StartDate'] ?? '') . ' ' . ($Event['StartTime'] ?? ''));
+            $End = ($Event['EndDate'] ?? '') === '' ? '' : trim($Event['EndDate'] . ' ' . ($Event['EndTime'] ?? ''));
+            $Rows[] = [
+                $Display($Event['Title']), $End !== '' ? $Start . ' 〜 ' . $End : $Start,
+                $Event['Content'],
+                RelationJson::ToDisplayText($Event['CharaText'], $CharaMap, 'CharaInfo', 'CharaId'),
+                RelationJson::ToDisplayText($Event['StageText'], $StageMap, 'StageInfo', 'StageId'),
+                RelationJson::ToDisplayText($Event['BuildText'], $BuildMap, 'BuildInfo', 'BuildId')
+            ];
+        }
+        return $Html . $ListTable(['出来事タイトル','期間','内容','関連キャラ','関連舞台','関連建物'], $Rows);
+    });
+
+    // 15〜18. チャプター・伏線・セリフ・掛け合い
+    $Body .= $SimpleSection('Chapters', 'チャプター一覧', $ExportData->ChapterInfo, ['チャプター名'=>'!ChapterName','関連年表'=>'TimelineTitle','関連キャラ'=>'CharaNames','概要'=>'Description']);
+    $Body .= $SimpleSection('Clues', '伏線一覧', $ExportData->ClueInfo, ['タイトル'=>'!Title','内容'=>'Content','回収方法'=>'RecoveryStatus']);
+    $Body .= $SimpleSection('Serifs', 'セリフメモ一覧', $ExportData->SerifInfo, ['発言者'=>'!CharaName','セリフ内容'=>'Content','場面'=>'Situation']);
+    $Body .= $Section('Exchanges', '掛け合い一覧', $ExportData->ExchangeInfo, static function ($Exchange) use ($DetailTable, $ListTable, $ExportData, $Display) {
+        $Html = $DetailTable([['掛け合い名', $Display($Exchange['ExchangeName'])], ['概要', $Exchange['Description']]]);
+        $Rows = $ExportData->ExchangeRowInfo[(string)$Exchange['ExchangeId']] ?? [];
+        if (!$Rows) return $Html . $DetailTable([['掛け合い', null]]);
+        $TableRows = [];
+        foreach ($Rows as $I => $R) $TableRows[] = NarrativeText::ExchangeCells($R, $I + 1);
+        return $Html . $ListTable(['No.','発言者','セリフ','心境'], $TableRows);
+    });
+
+    // 19〜20. 作中用語・作品作成用メモ
+    $Body .= $SimpleSection('Terms', '作中用語一覧', $ExportData->TermInfo, ['用語名'=>'!TermName','説明'=>'Description']);
+    $Body .= $SimpleSection('WorkMemos', '作品作成用メモ一覧', $ExportData->WorkMemoInfo, ['タイトル'=>'!Title','内容'=>'Content'], ['ImgList','ImgPath']);
+    if ($Markdown) return MarkdownDocument::File($Body, $WorkTitle . '_資料');
+
     $SafeFont = $Escape($FontName);
     // 外部リソース不要のスタイルで、画面・モバイル・印刷に対応する
     $Styles = <<<'CSS'
@@ -2488,123 +2635,6 @@ function ExportHtml(
         . '<title>' . $Escape($WorkTitle) . ' - 作品資料</title>'
         . '<style>body{font-family:"' . $SafeFont . '","Yu Gothic",Meiryo,sans-serif}' . $Styles . '</style>'
         . '</head><body id="top">';
-    $Html = '';
-
-    if ($IncludeCover) {
-        $Html .= '<header class="cover"><p class="cover-eyebrow">作品資料</p>'
-            . '<h1>' . $Escape($WorkTitle) . '</h1>'
-            . '<div class="cover-date">作成日 ' . $Escape(date('Y年m月d日')) . '</div></header>';
-    }
-
-
-    // 1. 作品情報（元のWord出力と同様、常に出力）
-    $Html .= '<section id="work" class="document-section"><div class="section-heading"><h2>作品概要</h2></div><div class="record">' . $DetailTable([
-        ['作品名', $Display($WorkTitle)],
-        ['ストーリー開始時の年月日', $ExportData->WorkInfo->SettingDate],
-        ['テーマ', $ExportData->WorkInfo->Theme],
-        ['概要', $ExportData->WorkInfo->Description],
-    ]) . '</div></section>';
-
-    // 2. キャラクター一覧
-    $PowerNames = $ExportData->AbilityNameMaps['PowerNameById'] ?? [];
-    $WeaponNames = $ExportData->AbilityNameMaps['WeaponNameById'] ?? [];
-    $MoveNames = $ExportData->AbilityNameMaps['MoveNameById'] ?? [];
-    $Html .= $Section('Characters', 'キャラ一覧', $ExportData->CharaInfo, static function ($C) use ($DetailTable, $ImageHtml, $Display, $PowerNames, $WeaponNames, $MoveNames) {
-        return $DetailTable([
-            ['キャラ名', $Display($C['CharaName'])], ['フリガナ', $C['Furigana']], ['ニックネーム', $C['NickName']],
-            ['二つ名', $C['Alias']], ['性別', CodeLabel::Get('Gender', $C['Gender'])],
-            ['生年月日', $C['BirthDate']], ['没年月日', $C['DeathDate']], ['死因', $C['CauseOfDeath']],
-            ['年齢', $C['Age']], ['身長', $C['Height']], ['体重', $C['Weight']],
-            ['血液型', CodeLabel::Get('BloodType', $C['BloodType'])], ['種族', $C['RaceName']],
-            ['タグ', $C['TagNames']],
-            ['能力', FormatSkillNames('Powers', 'PowerId', $C['Powers'], $PowerNames)],
-            ['武器', FormatSkillNames('Weapons', 'WeaponId', $C['Weapons'], $WeaponNames)],
-            ['技', FormatSkillNames('Moves', 'MoveId', $C['Moves'], $MoveNames)],
-            ['所属履歴', CharacterAffiliation::FormatLines($C['Affiliations'] ?? null)],
-            ['好き', EntryTable::FormatLines('Character', 'Likes', $C['Likes'])],
-            ['嫌い', EntryTable::FormatLines('Character', 'Dislikes', $C['Dislikes'])],
-            ['地雷', EntryTable::FormatLines('Character', 'Landmine', $C['Landmine'])],
-            ['長所', EntryTable::FormatLines('Character', 'StrongPoint', $C['StrongPoint'])],
-            ['短所', EntryTable::FormatLines('Character', 'WeakPoint', $C['WeakPoint'])],
-            ['役割', $C['RoleInfo']], ['癖', EntryTable::FormatLines('Character', 'Habit', $C['Habit'])],
-            ['口癖', $C['VerbalTic']], ['趣味', EntryTable::FormatLines('Character', 'Hobby', $C['Hobby'])],
-            ['性格', $C['Personality']], ['出身地', $C['BirthplaceName']],
-            ['生い立ち', $C['Biography']], ['目的', $C['Purpose']], ['思想・信念', $C['Belief']],
-            ['一人称', EntryTable::FormatLines('Character', 'FirstPerson', $C['FirstPerson'])],
-            ['二人称', EntryTable::FormatLines('Character', 'SecondPerson', $C['SecondPerson'])],
-            ['モデル', $C['Model']], ['身体備考', $C['AppearanceRemarks']],
-            ['変遷', EntryTable::FormatLines('Character', 'Transition', $C['Transition'])],
-            ['検討中・未確定の設定', $C['PendingSetting']], ['備考', $C['Note']],
-        ]) . $ImageHtml($C['ImgList'] ?? null, $C['ImgPath'] ?? null);
-    });
-
-    // 3. 経歴一覧（キャラ単位でグループ化）
-    $Biographies = [];
-    foreach ($ExportData->BiographyInfo as $Bio) $Biographies[(string)$Bio['CharaId']][] = $Bio;
-    $Html .= $Section('Biographies', '経歴一覧', $Biographies, static function ($Rows) use ($DetailTable, $ListTable, $Display) {
-        $TableRows = [];
-        foreach ($Rows as $B) $TableRows[] = [$Display($B['EventDate']), $Display($B['Age']), $B['Content']];
-        return $DetailTable([['キャラ名', $Display($Rows[0]['CharaName'])]])
-            . $ListTable(['日付', '年齢', '内容'], $TableRows);
-    });
-
-    // 4〜13. 各種マスタ
-    $Html .= $SimpleSection('Calendars', '元号一覧', $ExportData->CalendarInfo, ['元号名'=>'!EraName','開始年'=>'StartYear','終了年'=>'EndYear','概要'=>'Description']);
-    $Html .= $SimpleSection('Buildings', '建物一覧', $ExportData->BuildInfo, ['建物名'=>'!BuildName','建設日'=>'BuildDate','高さ'=>'Height','面積'=>'Area','概要'=>'Description'], ['ImgList','ImgPath']);
-    $Html .= $SimpleSection('Stages', '舞台一覧', $ExportData->StageInfo, ['舞台名'=>'!StageName','舞台区分'=>static fn($R)=>CodeLabel::Get('StageType',$R['StageType']),'上位舞台'=>'ParentPath','人口'=>'Population','面積'=>'AreaSize','概要'=>'Description'], ['ImgList','ImgPath']);
-    $Html .= $SimpleSection('Organizations', '組織一覧', $ExportData->OrgInfo, ['組織名'=>'!OrgName','リーダー'=>'CharaName','設立日'=>'FoundedDate','人数'=>'PeopleNum','目的'=>'Purpose','活動内容'=>'Activity','本拠地'=>'BuildName','備考'=>'Note'], ['ImgList','ImgPath']);
-    $Html .= $SimpleSection('Classes', '階級一覧', $ExportData->ClassInfo, ['階級名'=>'!ClassName','所属組織'=>'OrgName','順位'=>'RankOrder','概要'=>'Description']);
-    $Html .= $SimpleSection('Teams', 'チーム一覧', $ExportData->TeamInfo, ['チーム名'=>'!TeamName','リーダー'=>'CharaName','設立日'=>'FoundedDate','人数'=>'PeopleNum','所属組織'=>'OrgName','概要'=>'Description'], ['ImgList','ImgPath']);
-    $Html .= $SimpleSection('Races', '種族一覧', $ExportData->RaceInfo, ['種族名'=>'!RaceName','概要'=>'Description','身体特徴'=>static fn($R)=>EntryTable::FormatLines('Race','PhysicalFeature',$R['PhysicalFeature'])]);
-    $Tags = $ExportData->TagInfo ?? $ExportData->TagMasterInfo ?? [];
-    $Html .= $SimpleSection('Tags', 'タグ一覧', $Tags, ['タグ名'=>'!TagName','備考'=>'Description']);
-    $Html .= $SimpleSection('Powers', '能力一覧', $ExportData->PowerInfo, ['能力名'=>'!PowerName','概要'=>'Description','発動条件'=>static fn($R)=>EntryTable::FormatLines('Power','Conditions',$R['Conditions']),'代償・副作用'=>static fn($R)=>EntryTable::FormatLines('Power','Risk',$R['Risk'])]);
-    $Html .= $SimpleSection('Weapons', '武器一覧', $ExportData->WeaponInfo, ['武器名'=>'!WeaponName','概要'=>'Description'], ['ImgList','ImgPath']);
-    $Html .= $SimpleSection('Items', 'アイテム一覧', $ExportData->ItemInfo, ['道具名'=>'!ItemName','概要'=>'Description'], ['ImgList','ImgPath']);
-    $Html .= $SimpleSection('Moves', '技一覧', $ExportData->MoveInfo, ['技名'=>'!MoveName','関連能力'=>'PowerName','概要'=>'Description','発動条件'=>static fn($R)=>EntryTable::FormatLines('Move','Conditions',$R['Conditions']),'代償・副作用'=>static fn($R)=>EntryTable::FormatLines('Move','Risk',$R['Risk'])]);
-
-    // 14. 年表一覧（詳細情報と関連名称解決も出力）
-    $CharaMap = $ExportData->TimelineEventNameMaps['CharaNameMap'] ?? [];
-    $StageMap = $ExportData->TimelineEventNameMaps['StageNameMap'] ?? [];
-    $BuildMap = $ExportData->TimelineEventNameMaps['BuildNameMap'] ?? [];
-    $Html .= $Section('Timelines', '年表一覧', $ExportData->TimelineInfo, static function ($Time) use ($DetailTable, $ListTable, $ExportData, $Display, $CharaMap, $StageMap, $BuildMap) {
-        $Html = $DetailTable([
-            ['出来事タイトル', $Display($Time['Title'])], ['元号', $Time['EraName']],
-            ['開始日', $Time['EventDate']], ['終了日', $Time['EndDate']], ['内容', $Time['Content']]
-        ]);
-        $Events = $ExportData->TimelineEventInfo[(string)$Time['TimeId']] ?? [];
-        if (!$Events) return $Html . $DetailTable([['年表詳細', null]]);
-        $Rows = [];
-        foreach ($Events as $Event) {
-            $Start = trim(($Event['StartDate'] ?? '') . ' ' . ($Event['StartTime'] ?? ''));
-            $End = ($Event['EndDate'] ?? '') === '' ? '' : trim($Event['EndDate'] . ' ' . ($Event['EndTime'] ?? ''));
-            $Rows[] = [
-                $Display($Event['Title']), $End !== '' ? $Start . ' 〜 ' . $End : $Start,
-                $Event['Content'],
-                RelationJson::ToDisplayText($Event['CharaText'], $CharaMap, 'CharaInfo', 'CharaId'),
-                RelationJson::ToDisplayText($Event['StageText'], $StageMap, 'StageInfo', 'StageId'),
-                RelationJson::ToDisplayText($Event['BuildText'], $BuildMap, 'BuildInfo', 'BuildId')
-            ];
-        }
-        return $Html . $ListTable(['出来事タイトル','期間','内容','関連キャラ','関連舞台','関連建物'], $Rows);
-    });
-
-    // 15〜18. チャプター・伏線・セリフ・掛け合い
-    $Html .= $SimpleSection('Chapters', 'チャプター一覧', $ExportData->ChapterInfo, ['チャプター名'=>'!ChapterName','関連年表'=>'TimelineTitle','関連キャラ'=>'CharaNames','概要'=>'Description']);
-    $Html .= $SimpleSection('Clues', '伏線一覧', $ExportData->ClueInfo, ['タイトル'=>'!Title','内容'=>'Content','回収方法'=>'RecoveryStatus']);
-    $Html .= $SimpleSection('Serifs', 'セリフメモ一覧', $ExportData->SerifInfo, ['発言者'=>'!CharaName','セリフ内容'=>'Content','場面'=>'Situation']);
-    $Html .= $Section('Exchanges', '掛け合い一覧', $ExportData->ExchangeInfo, static function ($Exchange) use ($DetailTable, $ListTable, $ExportData, $Display) {
-        $Html = $DetailTable([['掛け合い名', $Display($Exchange['ExchangeName'])], ['概要', $Exchange['Description']]]);
-        $Rows = $ExportData->ExchangeRowInfo[(string)$Exchange['ExchangeId']] ?? [];
-        if (!$Rows) return $Html . $DetailTable([['掛け合い', null]]);
-        $TableRows = [];
-        foreach ($Rows as $I => $R) $TableRows[] = NarrativeText::ExchangeCells($R, $I + 1);
-        return $Html . $ListTable(['No.','発言者','セリフ','心境'], $TableRows);
-    });
-
-    // 19〜20. 作中用語・作品作成用メモ
-    $Html .= $SimpleSection('Terms', '作中用語一覧', $ExportData->TermInfo, ['用語名'=>'!TermName','説明'=>'Description']);
-    $Html .= $SimpleSection('WorkMemos', '作品作成用メモ一覧', $ExportData->WorkMemoInfo, ['タイトル'=>'!Title','内容'=>'Content'], ['ImgList','ImgPath']);
     // 選択された節だけを目次に表示し、オフラインでもページ内を移動できるようにする
     $Navigation = '<aside class="sidebar"><p class="sidebar-label">目次</p><nav class="contents-nav" aria-label="資料の目次">';
     foreach ($NavigationItems as $Item) {
@@ -2618,7 +2648,7 @@ function ExportHtml(
         . '<div><div class="brand-title">' . $Escape($WorkTitle) . '</div>'
         . '</div></a>'
         . '</div></div>'
-        . '<div class="document-layout">' . $Navigation . '<main id="document-content">' . $Html . '</main></div>'
+        . '<div class="document-layout">' . $Navigation . '<main id="document-content">' . $Body . '</main></div>'
         . '</body></html>';
 
     /* ------------------------------
@@ -2791,15 +2821,16 @@ try {
                 $IncludeCover
             );
             break;
-        /* HTML出力の場合 */
+        /* HTML・Markdown出力の場合 */
         case 'html':
-            // 1. HTML帳票を生成
-            $Result = ExportHtml(
+        case 'markdown':
+            $Result = ExportStructuredDocument(
                 $ExportData,
                 $ExportItems,
                 $NewLine,
                 $FontName,
-                $IncludeCover
+                $IncludeCover,
+                $ExportType === 'markdown'
             );
             break;
 

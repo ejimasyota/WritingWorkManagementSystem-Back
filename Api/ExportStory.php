@@ -3,6 +3,7 @@ require_once __DIR__ . '/../vendor/autoload.php';
 require_once __DIR__ . '/../Common/Database.php';
 require_once __DIR__ . '/../Common/NarrativeText.php';
 require_once __DIR__ . '/../Common/HtmlDocument.php';
+require_once __DIR__ . '/../Common/MarkdownDocument.php';
 require_once __DIR__ . '/../Common/Logger.php';
 require_once __DIR__ . '/../Common/Response.php';
 require_once __DIR__ . '/../Common/Auth.php';
@@ -28,11 +29,11 @@ try {
     $NewLine = $Input['NewLine'] ?? false;
     $Cover = $Input['Cover'] ?? true;
     $ExportType = $Input['ExportType'] ?? 'word';
-    if (!in_array($ExportType, ['word', 'html'], true)) {
+    if (!in_array($ExportType, ['word', 'html', 'markdown'], true)) {
         Response::Error('出力形式が不正です');
     }
 
-    $FormatLabel = $ExportType === 'html' ? 'HTML' : 'Word';
+    $FormatLabel = ['word' => 'Word', 'html' => 'HTML', 'markdown' => 'Markdown'][$ExportType];
     Logger::Info($FunctionName, $FormatLabel . '出力処理開始', $UserId);
 
     if (empty($WorkId)) {
@@ -73,12 +74,16 @@ try {
     $StoryStmt->execute([':storyId' => $StoryId]);
     $Stories = $StoryStmt->fetchAll();
 
-    if ($ExportType === 'html') {
+    if ($ExportType !== 'word') {
         $Rows = array_map(static fn(array $Row): array => [
             'Heading' => NarrativeText::StoryHeading($Row),
             'Content' => $Row['content'] ?? ''
         ], $Stories);
-        Logger::Info($FunctionName, 'HTML出力処理終了', $UserId);
+        Logger::Info($FunctionName, $FormatLabel . '出力処理終了', $UserId);
+        if ($ExportType === 'markdown') {
+            Response::Success(MarkdownDocument::Narrative($WorkTitle, $StoryName, 'ストーリー', $Rows,
+                (bool) $NewLine, (bool) $Cover));
+        }
         Response::Success(HtmlDocument::Narrative($WorkTitle, $StoryName, 'ストーリー', $Rows,
             (string) $Font, (bool) $NewLine, (bool) $Cover));
     }
