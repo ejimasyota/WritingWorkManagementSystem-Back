@@ -8,6 +8,7 @@ require_once __DIR__ . '/../Common/Database.php';
 require_once __DIR__ . '/../Common/Logger.php';
 require_once __DIR__ . '/../Common/Response.php';
 require_once __DIR__ . '/../Common/Auth.php';
+require_once __DIR__ . '/../Common/ListNameSearch.php';
 // テンプレートマスタ参照（「テンプレートから作成」ボタンの表示可否の判定）
 require_once __DIR__ . '/../Common/TemplateMaster.php';
 
@@ -32,6 +33,8 @@ try {
 
     $Pdo = Database::GetConnection();
 
+    $NamePattern = listNameSearchPattern($_GET['PlotName'] ?? null);
+    $NameCondition = $NamePattern === null ? '' : "AND p.PlotName ILIKE :namePattern ESCAPE '/'";
     $Sql = "
         SELECT
             p.plotId AS \"PlotId\",
@@ -50,10 +53,15 @@ try {
             GROUP BY plotId
         ) r ON r.plotId = p.plotId
         WHERE p.workId = :workId
+        $NameCondition
         ORDER BY p.updateDate DESC, p.plotId DESC
     ";
     $Stmt = $Pdo->prepare($Sql);
-    $Stmt->execute([':workId' => $WorkId]);
+    $Params = [':workId' => $WorkId];
+    if ($NamePattern !== null) {
+        $Params[':namePattern'] = $NamePattern;
+    }
+    $Stmt->execute($Params);
     $PlotList = $Stmt->fetchAll();
 
     $SelectedPlot = null;

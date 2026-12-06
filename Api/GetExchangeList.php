@@ -19,6 +19,7 @@ require_once __DIR__ . '/../Common/Logger.php';
 require_once __DIR__ . '/../Common/Response.php';
 // 4. ユーザー認証
 require_once __DIR__ . '/../Common/Auth.php';
+require_once __DIR__ . '/../Common/ListNameSearch.php';
 
 /* ==========================================================
  * 2. リクエストチェック
@@ -70,6 +71,8 @@ try {
      * 4. 掛け合い一覧の取得
      * ------------------------------*/
     // 1. クエリの定義
+    $NamePattern = listNameSearchPattern($_GET['ExchangeName'] ?? null);
+    $NameCondition = $NamePattern === null ? '' : "AND e.ExchangeName ILIKE :namePattern ESCAPE '/'";
     $Sql = "
         SELECT
             e.exchangeId AS \"ExchangeId\",
@@ -83,12 +86,15 @@ try {
             e.updateUser AS \"UpdateUser\"
         FROM ExchangeInfo e
         WHERE e.workId = :workId
-        ORDER BY e.updateDate DESC
     ";
     // 2. ステートメント定義
-    $Stmt = $Pdo->prepare($Sql);
+    $Stmt = $Pdo->prepare("$Sql $NameCondition ORDER BY e.updateDate DESC");
     // 3. クエリを実行
-    $Stmt->execute([':workId' => $WorkId]);
+    $Params = [':workId' => $WorkId];
+    if ($NamePattern !== null) {
+        $Params[':namePattern'] = $NamePattern;
+    }
+    $Stmt->execute($Params);
     // 4. 結果セットを保持
     $ExchangeList = $Stmt->fetchAll();
 
@@ -154,6 +160,13 @@ try {
                 // 2. 処理終了
                 break;
             }
+        }
+
+        // 名前検索で一覧から外れた掛け合いも、作品内であればIDで取得できる。
+        if ($SelectedExchange === null && $NamePattern !== null) {
+            $SelectedStmt = $Pdo->prepare("$Sql AND e.exchangeId = :exchangeId");
+            $SelectedStmt->execute([':workId' => $WorkId, ':exchangeId' => $ExchangeId]);
+            $SelectedExchange = $SelectedStmt->fetch() ?: null;
         }
 
         /* 2. 選択された掛け合い情報が存在する場合 */

@@ -8,6 +8,7 @@ require_once __DIR__ . '/../Common/Database.php';
 require_once __DIR__ . '/../Common/Logger.php';
 require_once __DIR__ . '/../Common/Response.php';
 require_once __DIR__ . '/../Common/Auth.php';
+require_once __DIR__ . '/../Common/ListNameSearch.php';
 // テンプレートマスタ参照（「テンプレートから作成」ボタンの表示可否の判定）
 require_once __DIR__ . '/../Common/TemplateMaster.php';
 
@@ -32,6 +33,8 @@ try {
 
     $Pdo = Database::GetConnection();
 
+    $NamePattern = listNameSearchPattern($_GET['StoryName'] ?? null);
+    $NameCondition = $NamePattern === null ? '' : "AND s.StoryName ILIKE :namePattern ESCAPE '/'";
     $Sql = "
         SELECT
             s.storyId AS \"StoryId\",
@@ -53,10 +56,15 @@ try {
             GROUP BY storyId
         ) r ON r.storyId = s.storyId
         WHERE s.workId = :workId
+        $NameCondition
         ORDER BY s.updateDate DESC, s.storyId DESC
     ";
     $Stmt = $Pdo->prepare($Sql);
-    $Stmt->execute([':workId' => $WorkId]);
+    $Params = [':workId' => $WorkId];
+    if ($NamePattern !== null) {
+        $Params[':namePattern'] = $NamePattern;
+    }
+    $Stmt->execute($Params);
     $StoryList = $Stmt->fetchAll();
 
     $CharaSql = "
