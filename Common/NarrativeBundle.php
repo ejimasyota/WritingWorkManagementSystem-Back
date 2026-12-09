@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__ . '/WorkDocumentAccess.php';
+require_once __DIR__ . '/SpeakerPreset.php';
 /**
  * 見出しと全行の一括保存。トランザクションの開始・確定は呼出側が担当する。
  * テーブル・列は固定の種別だけから構成し、リクエスト文字列をSQL識別子へ使用しない。
@@ -20,6 +21,7 @@ final class NarrativeBundle
         $Production = (int)($Input['ProductionType'] ?? 0);
         if ($Production < 0 || $Production > 5) throw new InvalidArgumentException('制作区分が不正です');
         $Rows = [];
+        $SpeakerNames = [];
         $Indexes = [];
         $Ids = [];
         foreach ($Input['Rows'] as $Row) {
@@ -48,8 +50,12 @@ final class NarrativeBundle
                 $CharacterKey = $Kind === 'Story' ? 'NarratorCharaId' : 'CharaId';
                 $NameKey = $Kind === 'Story' ? 'Narrator' : 'Speaker';
                 $Values[$CharacterKey] = empty($Row[$CharacterKey]) ? null : $Row[$CharacterKey];
-                $Values[$NameKey] = $Values[$CharacterKey] ? null : (trim((string)($Row[$NameKey] ?? '')) ?: null);
+                $SpeakerName = trim((string)($Row[$NameKey] ?? ''));
+                $Values[$NameKey] = $Values[$CharacterKey] || $SpeakerName === '' ? null : $SpeakerName;
                 if (mb_strlen($Values[$NameKey] ?? '') > 255) throw new InvalidArgumentException('話者は255文字以内で入力してください');
+                if (!$ActionLine && ($Row['RegisterSpeaker'] ?? false) === true) {
+                    $SpeakerNames[] = SpeakerPreset::Name($Values[$NameKey]);
+                }
                 $Values['Monologue'] = !empty($Row['Monologue']) ? 't' : 'f';
                 if ($Kind === 'Exchange') {
                     $Values['SerifId'] = empty($SerifId) ? null : $SerifId;
@@ -76,6 +82,7 @@ final class NarrativeBundle
             $Rows[] = $Values;
         }
         $Values = ['Name'=>$Name, 'ProductionType'=>$Production ?: null, 'PlotId'=>empty($Input['PlotId']) ? null : $Input['PlotId'], 'Rows'=>$Rows];
+        if ($SpeakerNames) $Values['SpeakerNames'] = $SpeakerNames;
         if ($Kind === 'Exchange') $Values['Description'] = (string)($Input['Description'] ?? '');
         return $Values;
     }
@@ -186,6 +193,7 @@ final class NarrativeBundle
             }
             $Pdo->prepare($Sql)->execute($Params);
         }
+        SpeakerPreset::Register($Pdo, $WorkId, $Values['SpeakerNames'] ?? []);
         $Pdo->prepare('UPDATE WorkInfo SET updateDate = CURRENT_TIMESTAMP(3),updateUser = :user WHERE workId = :workId')->execute([':user'=>$UserId,':workId'=>$WorkId]);
         $History = $Pdo->prepare('INSERT INTO UpdateHistory (workId,functionName,operation,detail,registDate,updateDate,registUser,updateUser) VALUES (:workId,:screen,:operation,:detail,CURRENT_TIMESTAMP(3),CURRENT_TIMESTAMP(3),:user,:user)');
         $History->execute([':workId'=>$WorkId,':screen'=>['Story'=>'ストーリー作成','Plot'=>'プロット作成','Exchange'=>'掛け合い'][$Kind],':operation'=>empty($Input[$IdColumn])?'登録':'更新',':detail'=>$Values['Name'].'（'.count($Values['Rows']).'行）',':user'=>$UserId]);

@@ -33,6 +33,9 @@ try {
         $Pdo = Database::GetConnection();
         try {
             WorkDocumentAccess::Check($Pdo, (string)$AuthWorkId, (string)$AuthUserId, $IsAuthAdmin, true);
+            if (isset($Input['WorkId']) && $Input['WorkId'] !== $AuthWorkId) {
+                throw new RuntimeException('現在の作品を確認してください', 409);
+            }
             $Pdo->beginTransaction();
             $Saved = NarrativeBundle::Save($Pdo, 'Story', (string)$AuthWorkId, (string)$AuthUserId, $Input);
             $Pdo->commit();
