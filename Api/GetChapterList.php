@@ -146,7 +146,7 @@ function GetChapterList(): void
                 charaName AS \"CharaName\"
             FROM CharacterInfo
             WHERE workId = :workId
-            ORDER BY charaName ASC
+            ORDER BY displayOrder NULLS LAST, charaName ASC, charaId ASC
         ";
         $CharacterStmt = $Pdo->prepare($CharacterSql);
         $CharacterStmt->execute([':workId' => $WorkId]);

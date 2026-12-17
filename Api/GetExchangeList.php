@@ -109,7 +109,7 @@ try {
             imgPath AS \"ImgPath\"
         FROM CharacterInfo
         WHERE workId = :workId
-        ORDER BY charaName ASC
+        ORDER BY displayOrder NULLS LAST, charaName ASC, charaId ASC
     ";
     // 2. ステートメント定義
     $CharaStmt = $Pdo->prepare($CharaSql);

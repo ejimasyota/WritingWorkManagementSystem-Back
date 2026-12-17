@@ -37,6 +37,7 @@ try {
         SELECT
             raceId AS \"RaceId\",
             workId AS \"WorkId\",
+            ROW_NUMBER() OVER (ORDER BY displayOrder NULLS LAST, raceName, raceId) AS \"OptionRank\",
             raceName AS \"RaceName\",
             description AS \"Description\",
             physicalFeature AS \"PhysicalFeature\",

@@ -36,6 +36,7 @@ try {
         SELECT
             t.tagId AS \"TagId\",
             t.workId AS \"WorkId\",
+            ROW_NUMBER() OVER (ORDER BY t.displayOrder NULLS LAST, t.tagName, t.tagId) AS \"OptionRank\",
             t.tagName AS \"TagName\",
             t.description AS \"Description\",
             t.tagColor AS \"TagColor\",

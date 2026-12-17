@@ -37,6 +37,7 @@ try {
         SELECT
             p.powerId AS \"PowerId\",
             p.workId AS \"WorkId\",
+            ROW_NUMBER() OVER (ORDER BY p.displayOrder NULLS LAST, p.powerName, p.powerId) AS \"OptionRank\",
             p.powerName AS \"PowerName\",
             p.description AS \"Description\",
             p.conditions AS \"Conditions\",

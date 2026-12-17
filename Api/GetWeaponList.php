@@ -37,6 +37,7 @@ try {
         SELECT
             w.weaponId AS \"WeaponId\",
             w.workId AS \"WorkId\",
+            ROW_NUMBER() OVER (ORDER BY w.displayOrder NULLS LAST, w.weaponName, w.weaponId) AS \"OptionRank\",
             w.weaponName AS \"WeaponName\",
             w.description AS \"Description\",
             w.imgPath AS \"ImgPath\",

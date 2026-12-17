@@ -9,7 +9,7 @@ try {
     WorkDocumentAccess::Check($Pdo,$WorkId,(string)$AuthUserId,$IsAuthAdmin);
     $Result = [];
     foreach (['Story','Plot'] as $Kind) {
-        $Stmt = $Pdo->prepare("SELECT {$Kind}Id AS \"{$Kind}Id\", {$Kind}Name AS \"{$Kind}Name\" FROM {$Kind}Info WHERE workId = :workId ORDER BY updateDate DESC, {$Kind}Id DESC");
+        $Stmt = $Pdo->prepare("SELECT {$Kind}Id AS \"{$Kind}Id\", {$Kind}Name AS \"{$Kind}Name\" FROM {$Kind}Info WHERE workId = :workId ORDER BY displayOrder NULLS LAST, {$Kind}Name, {$Kind}Id");
         $Stmt->execute([':workId'=>$WorkId]);
         $Result[$Kind.'List'] = $Stmt->fetchAll();
     }

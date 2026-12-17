@@ -74,6 +74,7 @@ try {
         SELECT
             c.charaId AS \"CharaId\",
             c.workId AS \"WorkId\",
+            ROW_NUMBER() OVER (ORDER BY co.displayOrder NULLS LAST, c.charaName, c.charaId) AS \"OptionRank\",
             c.charaName AS \"CharaName\",
             c.gender AS \"Gender\",
             c.birthDate AS \"BirthDate\",
@@ -130,7 +131,7 @@ try {
             c.updateDate AS \"UpdateDate\",
             c.registUser AS \"RegistUser\",
             c.updateUser AS \"UpdateUser\"
-        FROM v_character_detail c
+        FROM v_character_detail c JOIN CharacterInfo co ON co.charaId = c.charaId
         WHERE c.workId = :workId
         ORDER BY c.registDate DESC
     ";

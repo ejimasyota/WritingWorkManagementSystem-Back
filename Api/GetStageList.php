@@ -37,6 +37,7 @@ try {
         SELECT
             stageId AS \"StageId\",
             workId AS \"WorkId\",
+            ROW_NUMBER() OVER (ORDER BY displayOrder NULLS LAST, stageName, stageId) AS \"OptionRank\",
             stageName AS \"StageName\",
             stageType AS \"StageType\",
             parentStageId AS \"ParentStageId\",

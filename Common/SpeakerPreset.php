@@ -26,7 +26,7 @@ final class SpeakerPreset
 
     public static function Names(PDO $Pdo, string $WorkId): array
     {
-        $Stmt = $Pdo->prepare('SELECT speakerName FROM SpeakerPresetInfo WHERE workId = :workId ORDER BY speakerName');
+        $Stmt = $Pdo->prepare('SELECT speakerName FROM SpeakerPresetInfo WHERE workId = :workId ORDER BY displayOrder NULLS LAST, speakerName');
         $Stmt->execute([':workId' => $WorkId]);
         return $Stmt->fetchAll(PDO::FETCH_COLUMN);
     }

@@ -52,6 +52,7 @@ try {
         SELECT
             t.teamId      AS \"TeamId\",
             t.workId      AS \"WorkId\",
+            ROW_NUMBER() OVER (ORDER BY t.displayOrder NULLS LAST, t.teamName, t.teamId) AS \"OptionRank\",
             t.teamName    AS \"TeamName\",
             t.orgId       AS \"OrgId\",
             o.orgName     AS \"OrgName\",
@@ -90,7 +91,7 @@ try {
             foundedDate AS \"FoundedDate\"
         FROM OrganizationInfo
         WHERE workId = :workId
-        ORDER BY orgName ASC
+        ORDER BY displayOrder NULLS LAST, orgName ASC, orgId ASC
     ";
 
     $OrgStmt = $Pdo->prepare($OrgSql);
@@ -106,7 +107,7 @@ try {
             charaName AS \"CharaName\"
         FROM CharacterInfo
         WHERE workId = :workId
-        ORDER BY charaName ASC
+        ORDER BY displayOrder NULLS LAST, charaName ASC, charaId ASC
     ";
 
     $CharaStmt = $Pdo->prepare($CharaSql);

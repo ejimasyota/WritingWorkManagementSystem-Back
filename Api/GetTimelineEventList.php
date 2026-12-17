@@ -120,7 +120,7 @@ function GetTimelineEventList(): void
             SELECT charaId AS \"CharaId\", charaName AS \"CharaName\"
             FROM CharacterInfo
             WHERE workId = :workId
-            ORDER BY charaName ASC
+            ORDER BY displayOrder NULLS LAST, charaName ASC, charaId ASC
         ");
         $CharacterStmt->execute([':workId' => $WorkId]);
         $CharacterList = $CharacterStmt->fetchAll();
@@ -130,7 +130,7 @@ function GetTimelineEventList(): void
             SELECT stageId AS \"StageId\", stageName AS \"StageName\"
             FROM StageInfo
             WHERE workId = :workId
-            ORDER BY stageName ASC
+            ORDER BY displayOrder NULLS LAST, stageName ASC, stageId ASC
         ");
         $StageStmt->execute([':workId' => $WorkId]);
         $StageList = $StageStmt->fetchAll();
@@ -140,7 +140,7 @@ function GetTimelineEventList(): void
             SELECT buildId AS \"BuildId\", buildName AS \"BuildName\"
             FROM BuildInfo
             WHERE workId = :workId
-            ORDER BY buildName ASC
+            ORDER BY displayOrder NULLS LAST, buildName ASC, buildId ASC
         ");
         $BuildStmt->execute([':workId' => $WorkId]);
         $BuildList = $BuildStmt->fetchAll();

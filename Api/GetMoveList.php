@@ -37,6 +37,7 @@ try {
         SELECT
             m.moveId AS \"MoveId\",
             m.workId AS \"WorkId\",
+            ROW_NUMBER() OVER (ORDER BY m.displayOrder NULLS LAST, m.moveName, m.moveId) AS \"OptionRank\",
             m.moveName AS \"MoveName\",
             m.description AS \"Description\",
             m.powerId AS \"PowerId\",
@@ -68,7 +69,7 @@ try {
             risk AS \"Risk\"
         FROM PowerInfo
         WHERE workId = :workId
-        ORDER BY powerName ASC
+        ORDER BY displayOrder NULLS LAST, powerName ASC, powerId ASC
     ";
     $PowerStmt = $Pdo->prepare($PowerSql);
     $PowerStmt->execute([':workId' => $WorkId]);

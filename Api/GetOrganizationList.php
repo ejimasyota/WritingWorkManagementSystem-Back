@@ -50,6 +50,7 @@ try {
         SELECT
             o.orgId        AS \"OrgId\",
             o.workId       AS \"WorkId\",
+            ROW_NUMBER() OVER (ORDER BY o.displayOrder NULLS LAST, o.orgName, o.orgId) AS \"OptionRank\",
             o.orgName      AS \"OrgName\",
             o.foundedDate  AS \"FoundedDate\",
             o.peopleNum    AS \"PeopleNum\",
@@ -86,7 +87,7 @@ try {
             buildName AS \"BuildName\"
         FROM BuildInfo
         WHERE workId = :workId
-        ORDER BY buildName ASC
+        ORDER BY displayOrder NULLS LAST, buildName ASC, buildId ASC
     ";
 
     $BuildStmt = $Pdo->prepare($BuildSql);
@@ -102,7 +103,7 @@ try {
             charaName AS \"CharaName\"
         FROM CharacterInfo
         WHERE workId = :workId
-        ORDER BY charaName ASC
+        ORDER BY displayOrder NULLS LAST, charaName ASC, charaId ASC
     ";
 
     $CharaStmt = $Pdo->prepare($CharaSql);
@@ -121,7 +122,7 @@ try {
             foundedDate AS \"FoundedDate\"
         FROM TeamInfo
         WHERE workId = :workId AND orgId IS NOT NULL AND foundedDate IS NOT NULL
-        ORDER BY teamName ASC
+        ORDER BY displayOrder NULLS LAST, teamName ASC, teamId ASC
     ";
 
     $TeamStmt = $Pdo->prepare($TeamSql);

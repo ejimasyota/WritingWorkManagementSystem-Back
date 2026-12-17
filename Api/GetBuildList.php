@@ -37,6 +37,7 @@ try {
         SELECT
             buildId AS \"BuildId\",
             workId AS \"WorkId\",
+            ROW_NUMBER() OVER (ORDER BY displayOrder NULLS LAST, buildName, buildId) AS \"OptionRank\",
             buildName AS \"BuildName\",
             buildDate AS \"BuildDate\",
             height AS \"Height\",

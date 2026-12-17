@@ -63,7 +63,7 @@ try {
             orgName AS \"OrgName\"
         FROM OrganizationInfo
         WHERE workId = :workId
-        ORDER BY orgName ASC
+        ORDER BY displayOrder NULLS LAST, orgName ASC, orgId ASC
     ";
     $OrgStmt = $Pdo->prepare($OrgSql);
     $OrgStmt->execute([':workId' => $WorkId]);

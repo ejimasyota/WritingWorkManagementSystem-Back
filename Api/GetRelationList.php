@@ -92,7 +92,7 @@ try {
             c.imgPath AS \"ImgPath\"
         FROM CharacterInfo c
         WHERE c.workId = :workId
-        ORDER BY c.charaName ASC
+        ORDER BY c.displayOrder NULLS LAST, c.charaName ASC, c.charaId ASC
     ";
 
     $CharaStmt = $Pdo->prepare($CharaSql);

@@ -73,7 +73,7 @@ try {
             charaName AS \"CharaName\"
         FROM CharacterInfo
         WHERE workId = :workId
-        ORDER BY charaName ASC
+        ORDER BY displayOrder NULLS LAST, charaName ASC, charaId ASC
     ";
     $CharaStmt = $Pdo->prepare($CharaSql);
     $CharaStmt->execute([':workId' => $WorkId]);
@@ -86,7 +86,7 @@ try {
             COALESCE(productionType, 0) AS \"ProductionType\"
         FROM PlotInfo
         WHERE workId = :workId
-        ORDER BY plotName ASC, plotId ASC
+        ORDER BY displayOrder NULLS LAST, plotName ASC, plotId ASC
     ");
     $PlotStmt->execute([':workId' => $WorkId]);
     $PlotList = $PlotStmt->fetchAll();
