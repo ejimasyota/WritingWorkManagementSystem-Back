@@ -64,6 +64,13 @@ final class DisplayOrder
                 }
                 $byId[$row['Id']] = $value;
             }
+            $positions = array_values(array_filter($byId, static fn($value) => $value !== null));
+            sort($positions, SORT_NUMERIC);
+            foreach ($positions as $index => $position) {
+                if ($position !== $index + 1) {
+                    throw new InvalidArgumentException('表示順は1からの連番で指定してください');
+                }
+            }
             $changes = [];
             $updates = [];
             foreach ($current['Rows'] as $row) {

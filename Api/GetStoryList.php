@@ -47,13 +47,17 @@ try {
             s.updateDate AS \"UpdateDate\",
             s.registUser AS \"RegistUser\",
             s.updateUser AS \"UpdateUser\",
+            r.rowUpdateDate AS \"RowUpdateDate\",
+            r.rowUpdateUser AS \"RowUpdateUser\",
             COALESCE(r.rowCount, 0) AS \"RowCount\"
         FROM StoryInfo s
         LEFT JOIN PlotInfo p ON p.plotId = s.plotId
         LEFT JOIN (
-            SELECT storyId, COUNT(*) AS rowCount
+            SELECT DISTINCT ON (storyId) storyId,
+                   COUNT(*) OVER (PARTITION BY storyId) AS rowCount,
+                   updateDate AS rowUpdateDate, COALESCE(updateUser, registUser) AS rowUpdateUser
             FROM StoryRows
-            GROUP BY storyId
+            ORDER BY storyId, updateDate DESC, storyRowId DESC
         ) r ON r.storyId = s.storyId
         WHERE s.workId = :workId
         $NameCondition

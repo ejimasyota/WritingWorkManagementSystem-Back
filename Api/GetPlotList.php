@@ -45,12 +45,16 @@ try {
             p.updateDate AS \"UpdateDate\",
             p.registUser AS \"RegistUser\",
             p.updateUser AS \"UpdateUser\",
+            r.rowUpdateDate AS \"RowUpdateDate\",
+            r.rowUpdateUser AS \"RowUpdateUser\",
             COALESCE(r.rowCount, 0) AS \"RowCount\"
         FROM PlotInfo p
         LEFT JOIN (
-            SELECT plotId, COUNT(*) AS rowCount
+            SELECT DISTINCT ON (plotId) plotId,
+                   COUNT(*) OVER (PARTITION BY plotId) AS rowCount,
+                   updateDate AS rowUpdateDate, COALESCE(updateUser, registUser) AS rowUpdateUser
             FROM PlotRows
-            GROUP BY plotId
+            ORDER BY plotId, updateDate DESC, plotRowId DESC
         ) r ON r.plotId = p.plotId
         WHERE p.workId = :workId
         $NameCondition

@@ -79,12 +79,21 @@ try {
             e.workId AS \"WorkId\",
             e.exchangeName AS \"ExchangeName\",
             e.description AS \"Description\",
-            (SELECT COUNT(*) FROM ExchangeRows r WHERE r.exchangeId = e.exchangeId) AS \"RowCount\",
+            r.rowUpdateDate AS \"RowUpdateDate\",
+            r.rowUpdateUser AS \"RowUpdateUser\",
+            COALESCE(r.rowCount, 0) AS \"RowCount\",
             e.registDate AS \"RegistDate\",
             e.updateDate AS \"UpdateDate\",
             e.registUser AS \"RegistUser\",
             e.updateUser AS \"UpdateUser\"
         FROM ExchangeInfo e
+        LEFT JOIN (
+            SELECT DISTINCT ON (exchangeId) exchangeId,
+                   COUNT(*) OVER (PARTITION BY exchangeId) AS rowCount,
+                   updateDate AS rowUpdateDate, COALESCE(updateUser, registUser) AS rowUpdateUser
+            FROM ExchangeRows
+            ORDER BY exchangeId, updateDate DESC, exchangeRowId DESC
+        ) r ON r.exchangeId = e.exchangeId
         WHERE e.workId = :workId
     ";
     // 2. ステートメント定義
