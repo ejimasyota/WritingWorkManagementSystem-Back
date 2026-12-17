@@ -45,6 +45,10 @@ try {
     *  1. リクエスト取得
     * --------------------------------------------- */
     $Input = Response::GetJsonInput();
+    $Labels = [
+        'termName'    => '用語名',
+        'description' => '説明',
+    ];
 
    /* ---------------------------------------------
     *  2. リクエスト内容定義
@@ -127,7 +131,7 @@ try {
         $NewTermId = $ResultRow['termid'];
         $NewUpdateDate = $ResultRow['updatedate'];
         // 7. 更新履歴の詳細メッセージを生成（登録）
-        $Detail = HistoryDetail::Register($TermName);
+        $Detail = HistoryDetail::Register($TermName, $Input, $Labels);
 
    /* ---------------------------------------------
     *  9. 更新処理（TermIdが存在する場合）
@@ -177,10 +181,6 @@ try {
 
         /* 7. 更新履歴の詳細メッセージを生成（更新・列単位差分） */
         // 差分対象の列 → 和名
-        $Labels = [
-            'termName'    => '用語名',
-            'description' => '説明',
-        ];
         // 更新前の表示値
         $OldDisplay = [
             'termName'    => $OldRow['termname']    ?? null,

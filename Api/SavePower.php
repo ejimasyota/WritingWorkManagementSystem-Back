@@ -24,6 +24,12 @@ $UserId = '';
 try {
     /** リクエストデータを取得 */
     $Input = Response::GetJsonInput();
+    $Labels = [
+        'powerName'   => '能力名',
+        'description' => '説明',
+        'conditions'  => '発動条件',
+        'risk'        => '代償・副作用',
+    ];
     $PowerId = $Input['PowerId'] ?? null;
     $WorkId = $AuthWorkId ?? '';
     $PowerName = $Input['PowerName'] ?? '';
@@ -92,7 +98,7 @@ try {
         $NewUpdateDate = $Result['updatedate'];
 
         // 更新履歴の詳細メッセージを生成（登録）
-        $Detail = HistoryDetail::Register($PowerName);
+        $Detail = HistoryDetail::Register($PowerName, $Input, $Labels);
 
     } else {
         /** 更新前の表示値を取得（列単位差分用） */
@@ -141,12 +147,6 @@ try {
         $NewUpdateDate = $UpdateResult['updatedate'];
 
         /** 更新履歴の詳細メッセージを生成（更新・列単位差分。FKなし） */
-        $Labels = [
-            'powerName'   => '能力名',
-            'description' => '説明',
-            'conditions'  => '発動条件',
-            'risk'        => '代償・副作用',
-        ];
         // 表形式の項目はJSONのままでは差分が読めないため、表示値へ整形して比較する
         $OldDisplay = [
             'powerName'   => $OldRow['powername']   ?? null,

@@ -48,6 +48,16 @@ try {
     *  1. リクエスト取得
     * --------------------------------------------- */
     $Input = Response::GetJsonInput();
+    $Labels = [
+        'orgName'     => '組織名',
+        'foundedDate' => '設立年月日',
+        'peopleNum'   => '人員数',
+        'purpose'     => '目的',
+        'activity'    => '活動内容',
+        'baseBuildId' => '拠点建物',
+        'leaderId'    => 'リーダー',
+        'note'        => '備考',
+    ];
 
    /* ---------------------------------------------
     *  2. リクエスト内容定義
@@ -304,7 +314,7 @@ try {
         $NewUpdateDate = $InsertResult['updatedate'];
 
         // 更新履歴の詳細メッセージを生成（登録）
-        $Detail = HistoryDetail::Register($OrgName);
+        $Detail = HistoryDetail::Register($OrgName, $Input, $Labels);
 
    /* ---------------------------------------------
     *  10. 更新処理
@@ -394,16 +404,6 @@ try {
             return $ResolveName($Table, $IdCol, $NameCol, $NewId);
         };
 
-        $Labels = [
-            'orgName'     => '組織名',
-            'foundedDate' => '設立年月日',
-            'peopleNum'   => '人員数',
-            'purpose'     => '目的',
-            'activity'    => '活動内容',
-            'baseBuildId' => '拠点建物',
-            'leaderId'    => 'リーダー',
-            'note'        => '備考',
-        ];
         $OldDisplay = [
             'orgName'     => $OldRow['orgname']     ?? null,
             'foundedDate' => $OldRow['foundeddate'] ?? null,

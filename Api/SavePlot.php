@@ -25,6 +25,11 @@ $UserId = '';
 
 try {
     $Input = Response::GetJsonInput();
+    $Labels = ['plotName' => 'プロット名'];
+    $RowLabels = [
+        'structureType' => '起承転結',
+        'content'       => '内容',
+    ];
     $Mode = $Input['Mode'] ?? 'row';
     if ($Mode === 'bundle') {
         $UserId = $AuthUserId;
@@ -99,7 +104,7 @@ try {
             $NewPlotId = $Result['plotid'];
             $NewUpdateDate = $Result['updatedate'];
             // 更新履歴の詳細メッセージを生成（登録）
-            $Detail = HistoryDetail::Register($PlotName);
+            $Detail = HistoryDetail::Register($PlotName, $Input, $Labels);
 
             /* テンプレートから作成
              *   作成時点で行として複写するため、以後テンプレートマスタが
@@ -148,7 +153,6 @@ try {
             $NewUpdateDate = $UpdateResult['updatedate'];
 
             // 更新履歴の詳細メッセージを生成（更新・列単位差分。制作区分は区分コードのため対象外）
-            $Labels = ['plotName' => 'プロット名'];
             $OldDisplay = ['plotName' => $OldRow['plotname'] ?? null];
             $NewDisplay = ['plotName' => $PlotName];
             $Detail = HistoryDetail::Update($PlotName, $OldDisplay, $NewDisplay, $Labels);
@@ -291,7 +295,7 @@ try {
             $RefreshResult = $RefreshStmt->fetch();
             $NewUpdateDate = $RefreshResult ? $RefreshResult['updatedate'] : null;
             // 更新履歴の詳細メッセージを生成（登録。プロット行は本文を名称として扱う）
-            $Detail = HistoryDetail::Register($Content);
+            $Detail = HistoryDetail::Register($Content, $Input, $RowLabels);
         } else {
             $CurrentRowStmt = $Pdo->prepare("
                 SELECT plotRowId, structureType, indexNum, content
@@ -336,10 +340,7 @@ try {
             $NewUpdateDate = $UpdateResult['updatedate'];
 
             // 更新履歴の詳細メッセージを生成（更新・列単位差分。並び順は対象外）
-            $Labels = [
-                'structureType' => '起承転結',
-                'content'       => '内容',
-            ];
+            $Labels = $RowLabels;
             $OldDisplay = [
                 'structureType' => CodeLabel::Get('PlotStructure', $CurrentRow['structuretype'] ?? null),
                 'content'       => $CurrentRow['content'] ?? null,

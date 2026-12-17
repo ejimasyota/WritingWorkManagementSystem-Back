@@ -24,6 +24,11 @@ $UserId = '';
 try {
     /** リクエストデータを取得 */
     $Input = Response::GetJsonInput();
+    $Labels = [
+        'raceName'        => '種族名',
+        'description'     => '説明',
+        'physicalFeature' => '身体特徴',
+    ];
     $RaceId = $Input['RaceId'] ?? null;
     $WorkId = $AuthWorkId ?? '';
     $RaceName = $Input['RaceName'] ?? '';
@@ -88,7 +93,7 @@ try {
         $NewUpdateDate = $Result['updatedate'];
 
         // 更新履歴の詳細メッセージを生成（登録）
-        $Detail = HistoryDetail::Register($RaceName);
+        $Detail = HistoryDetail::Register($RaceName, $Input, $Labels);
 
     } else {
         /** 更新 */
@@ -135,11 +140,6 @@ try {
         $NewUpdateDate = $UpdateResult['updatedate'];
 
         // 更新履歴の詳細メッセージを生成（更新・列単位差分）
-        $Labels = [
-            'raceName'        => '種族名',
-            'description'     => '説明',
-            'physicalFeature' => '身体特徴',
-        ];
         $OldDisplay = [
             'raceName'        => $OldRow['racename']        ?? null,
             'description'     => $OldRow['description']     ?? null,

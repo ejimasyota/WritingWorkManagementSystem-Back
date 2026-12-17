@@ -21,6 +21,11 @@ $UserId = '';
 try {
     /** リクエストデータを取得 */
     $Input = Response::GetJsonInput();
+    $Labels = [
+        'tagName'     => 'タグ名',
+        'description' => '説明',
+        'tagColor'    => 'タグカラー',
+    ];
     $TagId = $Input['TagId'] ?? null;
     $WorkId = $AuthWorkId ?? '';
     $TagName = $Input['TagName'] ?? '';
@@ -84,7 +89,7 @@ try {
         $NewTagId = $Result['tagid'];
         $NewUpdateDate = $Result['updatedate'];
         // 更新履歴の詳細メッセージを生成（登録）
-        $Detail = HistoryDetail::Register($TagName);
+        $Detail = HistoryDetail::Register($TagName, $Input, $Labels);
 
     } else {
         /** 更新 */
@@ -132,11 +137,6 @@ try {
 
         /** 更新履歴の詳細メッセージを生成（更新・列単位差分） */
         // 差分対象の列 → 和名
-        $Labels = [
-            'tagName'     => 'タグ名',
-            'description' => '説明',
-            'tagColor'    => 'タグカラー',
-        ];
         // 更新前の表示値
         $OldDisplay = [
             'tagName'     => $OldRow['tagname']     ?? null,

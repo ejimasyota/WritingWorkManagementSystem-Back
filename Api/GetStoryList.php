@@ -130,7 +130,7 @@ try {
                 c.charaName AS \"NarratorCharaName\",
                 COALESCE(c.charaName, sr.narrator) AS \"NarratorDisplay\",
                 sr.monologue AS \"Monologue\",
-                sr.actionLine AS \"ActionLine\",
+                sr.flashback AS \"Flashback\", sr.actionLine AS \"ActionLine\",
                 sr.content AS \"Content\",
                 sr.registDate AS \"RegistDate\",
                 sr.updateDate AS \"UpdateDate\",

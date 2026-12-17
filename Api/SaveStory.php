@@ -25,6 +25,19 @@ $UserId = '';
 
 try {
     $Input = Response::GetJsonInput();
+    $Labels = [
+        'storyName'      => 'ストーリー名',
+        'productionType' => '制作区分',
+        'plotId'         => 'プロット',
+    ];
+    $RowLabels = [
+        'narratorCharaId' => '語り手（キャラ）',
+        'narrator'        => '語り手',
+        'monologue'       => 'モノローグ',
+        'flashback' => '回想内のセリフ',
+        'actionLine' => '動作描写行',
+        'content'         => '内容',
+    ];
     $Mode = $Input['Mode'] ?? 'row';
     if ($Mode === 'bundle') {
         $UserId = $AuthUserId;
@@ -131,7 +144,7 @@ try {
             $NewStoryId = $Result['storyid'];
             $NewUpdateDate = $Result['updatedate'];
             // 更新履歴の詳細メッセージを生成（登録）
-            $Detail = HistoryDetail::Register($StoryName);
+            $Detail = HistoryDetail::Register($StoryName, $Input, $Labels);
 
             /* テンプレートから作成
              *   作成時点で行として複写するため、以後テンプレートマスタが
@@ -208,11 +221,6 @@ try {
             };
 
             // 差分対象の列 → 和名（制作区分は区分コードのため対象外）
-            $Labels = [
-                'storyName'      => 'ストーリー名',
-                'productionType' => '制作区分',
-                'plotId'         => 'プロット',
-            ];
             $OldDisplay = [
                 'storyName'      => $OldRow['storyname'] ?? null,
                 'productionType' => CodeLabel::Get('ProductionType', $OldRow['productiontype'] ?? null),
@@ -312,10 +320,10 @@ try {
 
             $Sql = "
                 INSERT INTO StoryRows (
-                    storyId, indexNum, narrator, narratorCharaId, monologue, actionLine, content,
+                    storyId, indexNum, narrator, narratorCharaId, monologue, flashback, actionLine, content,
                     registDate, updateDate, registUser, updateUser
                 ) VALUES (
-                    :storyId, :indexNum, :narrator, :narratorCharaId, :monologue, :actionLine, :content,
+                    :storyId, :indexNum, :narrator, :narratorCharaId, :monologue, :flashback, :actionLine, :content,
                     CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3), :registUser, :updateUser
                 )
                 RETURNING storyRowId, updateDate
@@ -327,6 +335,7 @@ try {
                 ':narrator' => $Narrator,
                 ':narratorCharaId' => $NarratorCharaId,
                 ':monologue' => $Monologue ? 't' : 'f',
+                ':flashback' => !$ActionLine && !empty($Input['Flashback']) ? 't' : 'f',
                 ':actionLine' => $ActionLine ? 't' : 'f',
                 ':content' => $Content,
                 ':registUser' => $UserId,
@@ -336,12 +345,12 @@ try {
             $NewStoryRowId = $Result['storyrowid'];
             $NewUpdateDate = $Result['updatedate'];
             // 更新履歴の詳細メッセージを生成（登録。ストーリー行は本文を名称として扱う）
-            $Detail = HistoryDetail::Register($Content);
+            $Detail = HistoryDetail::Register($Content, $Input, $RowLabels);
         } else {
             // 楽観ロックチェック：本UPDATEの前段に並び順入替が走るとupdateDateが先に書き換わるため、
             // 入替前の時点でupdateDate一致を判定する。
             $CurrentRowStmt = $Pdo->prepare("
-                SELECT sr.storyRowId, sr.indexNum, sr.narrator, sr.narratorCharaId, sr.monologue, sr.actionLine, sr.content,
+                SELECT sr.storyRowId, sr.indexNum, sr.narrator, sr.narratorCharaId, sr.monologue, sr.flashback, sr.actionLine, sr.content,
                        c.charaName AS narratorCharaName
                 FROM StoryRows sr
                 LEFT JOIN CharacterInfo c ON sr.narratorCharaId = c.charaId
@@ -440,7 +449,7 @@ try {
                     narrator = :narrator,
                     narratorCharaId = :narratorCharaId,
                     monologue = :monologue,
-                    actionLine = :actionLine,
+                    flashback = :flashback, actionLine = :actionLine,
                     content = :content,
                     updateDate = CURRENT_TIMESTAMP(3),
                     updateUser = :updateUser
@@ -455,6 +464,7 @@ try {
                 ':narrator' => $Narrator,
                 ':narratorCharaId' => $NarratorCharaId,
                 ':monologue' => $Monologue ? 't' : 'f',
+                ':flashback' => !$ActionLine && !empty($Input['Flashback']) ? 't' : 'f',
                 ':actionLine' => $ActionLine ? 't' : 'f',
                 ':content' => $Content,
                 ':updateUser' => $UserId
@@ -465,17 +475,12 @@ try {
             $NewUpdateDate = $UpdateResult['updatedate'];
 
             // 更新履歴の詳細メッセージを生成（更新・列単位差分。並び順・独白フラグは対象外）
-            $Labels = [
-                'narratorCharaId' => '語り手（キャラ）',
-                'narrator'        => '語り手',
-                'monologue'       => 'モノローグ',
-                'actionLine' => '動作描写行',
-                'content'         => '内容',
-            ];
+            $Labels = $RowLabels;
             $OldDisplay = [
                 'narratorCharaId' => $CurrentRow['narratorcharaname'] ?? null,
                 'narrator'        => $CurrentRow['narrator']          ?? null,
                 'monologue'       => CodeLabel::Bool($CurrentRow['monologue'] ?? null),
+                'flashback' => !empty($CurrentRow['flashback']) ? 'あり' : 'なし',
                 'actionLine' => CodeLabel::Bool($CurrentRow['actionline'] ?? null),
                 'content'         => $CurrentRow['content']           ?? null,
             ];
@@ -497,6 +502,7 @@ try {
                 'narratorCharaId' => $NewNarratorCharaName,
                 'narrator'        => $Narrator,
                 'monologue'       => CodeLabel::Bool($Monologue),
+                'flashback' => !empty($Input['Flashback']) ? 'あり' : 'なし',
                 'actionLine' => CodeLabel::Bool($ActionLine),
                 'content'         => $Content,
             ];

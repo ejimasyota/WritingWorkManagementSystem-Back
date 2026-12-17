@@ -22,6 +22,12 @@ $UserId = '';
 try {
     /** リクエストデータを取得 */
     $Input = Response::GetJsonInput();
+    $Labels = [
+        'orgId'       => '組織',
+        'className'   => '階級名',
+        'rankOrder'   => '順位',
+        'description' => '説明',
+    ];
     $ClassId = $Input['ClassId'] ?? null;
     $WorkId = $AuthWorkId ?? '';
     $OrgId = $Input['OrgId'] ?? null;
@@ -84,7 +90,7 @@ try {
         $NewUpdateDate = $Result['updatedate'];
 
         // 更新履歴の詳細メッセージを生成（登録）
-        $Detail = HistoryDetail::Register($ClassName);
+        $Detail = HistoryDetail::Register($ClassName, $Input, $Labels);
 
     } else {
         /** 更新 */
@@ -153,12 +159,6 @@ try {
             return $ResolveName($Table, $IdCol, $NameCol, $NewId);
         };
 
-        $Labels = [
-            'orgId'       => '組織',
-            'className'   => '階級名',
-            'rankOrder'   => '順位',
-            'description' => '説明',
-        ];
         $OldDisplay = [
             'orgId'       => $OldRow['orgname']     ?? null,
             'className'   => $OldRow['classname']   ?? null,

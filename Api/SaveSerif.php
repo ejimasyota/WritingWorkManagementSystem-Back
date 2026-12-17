@@ -10,6 +10,7 @@ require_once __DIR__ . '/../Common/Response.php';
 require_once __DIR__ . '/../Common/Auth.php';
 // 更新履歴 詳細メッセージ生成
 require_once __DIR__ . '/../Common/HistoryDetail.php';
+require_once __DIR__ . '/../Common/SpeakerPreset.php';
 
 // POSTメソッドのみ許可
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
@@ -22,6 +23,13 @@ $UserId = '';
 try {
     /** リクエストデータを取得 */
     $Input = Response::GetJsonInput();
+    $Labels = [
+        'charaId'   => '発言者',
+        'content'   => '内容',
+        'situation' => '状況',
+        'flashback' => '回想内のセリフ',
+        'monologue' => 'モノローグ',
+    ];
     $SerifId = $Input['SerifId'] ?? null;
     $WorkId = $AuthWorkId ?? '';
     $CharaId = $Input['CharaId'] ?? null;
@@ -44,6 +52,12 @@ try {
     if (empty($Content)) {
         Response::Error('セリフ内容を入力してください');
     }
+
+    $Speaker = empty($CharaId) ? trim((string)($Input['Speaker'] ?? '')) : '';
+    if (mb_strlen($Speaker) > 255 || preg_match('/[[:cntrl:]]/u', $Speaker)) {
+        Response::Error('発言者は改行を含まない255文字以内で入力してください');
+    }
+    $Speaker = $Speaker === '' ? null : $Speaker;
 
     /** DB接続 */
     $Pdo = Database::GetConnection();
@@ -71,10 +85,10 @@ try {
         /** 新規登録 */
         $Sql = "
             INSERT INTO SerifInfo (
-                workId, charaId, content, situation, monologue,
+                workId, charaId, speaker, content, situation, flashback, monologue,
                 registDate, updateDate, registUser, updateUser
             ) VALUES (
-                :workId, :charaId, :content, :situation, :monologue,
+                :workId, :charaId, :speaker, :content, :situation, :flashback, :monologue,
                 CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3), :registUser, :updateUser
             )
             RETURNING serifId, updateDate
@@ -84,8 +98,10 @@ try {
         $Stmt->execute([
             ':workId' => $WorkId,
             ':charaId' => $CharaId,
+            ':speaker' => $Speaker,
             ':content' => $Content,
             ':situation' => $Situation,
+            ':flashback' => !empty($Input['Flashback']) ? 't' : 'f',
             ':monologue' => $Monologue ? 't' : 'f',
             ':registUser' => $UserId,
             ':updateUser' => $UserId
@@ -96,12 +112,12 @@ try {
         $NewUpdateDate = $Result['updatedate'];
 
         // 更新履歴の詳細メッセージを生成（登録。名称はセリフ内容）
-        $Detail = HistoryDetail::Register($Content);
+        $Detail = HistoryDetail::Register($Content, ['CharaId'=>$Speaker ?? $ResolveCharaName($CharaId)] + $Input, $Labels);
 
     } else {
         /** 差分履歴用：更新前の表示値を取得（FK charaId は名称へ解決） */
         $OldRowStmt = $Pdo->prepare("
-            SELECT s.charaId, c.charaName, s.content, s.situation, s.monologue
+            SELECT s.charaId, s.speaker, c.charaName, s.content, s.situation, s.flashback, s.monologue
             FROM SerifInfo s
             LEFT JOIN CharacterInfo c ON s.charaId = c.charaId
             WHERE s.serifId = :serifId AND s.workId = :workId
@@ -115,9 +131,10 @@ try {
         $Sql = "
             UPDATE SerifInfo SET
                 charaId = :charaId,
+                speaker = :speaker,
                 content = :content,
                 situation = :situation,
-                monologue = :monologue,
+                flashback = :flashback, monologue = :monologue,
                 updateDate = CURRENT_TIMESTAMP(3),
                 updateUser = :updateUser
             WHERE serifId = :serifId AND workId = :workId AND updateDate = :updateDate
@@ -129,8 +146,10 @@ try {
             ':serifId' => $SerifId,
             ':workId' => $WorkId,
             ':charaId' => $CharaId,
+            ':speaker' => $Speaker,
             ':content' => $Content,
             ':situation' => $Situation,
+            ':flashback' => !empty($Input['Flashback']) ? 't' : 'f',
             ':monologue' => $Monologue ? 't' : 'f',
             ':updateUser' => $UserId,
             ':updateDate' => $UpdateDate
@@ -147,17 +166,12 @@ try {
 
         /** 更新履歴の詳細メッセージを生成（更新・列単位差分） */
         // 差分対象の列 → 和名（PK/workId/監査列は対象外。FKは概念名）
-        $Labels = [
-            'charaId'   => 'キャラクター',
-            'content'   => '内容',
-            'situation' => '状況',
-            'monologue' => 'モノローグ',
-        ];
         // 更新前の表示値（FKは旧名称）
         $OldDisplay = [
-            'charaId'   => $OldRow['charaname'] ?? null,
+            'charaId'   => $OldRow['charaname'] ?? $OldRow['speaker'] ?? null,
             'content'   => $OldRow['content']   ?? null,
             'situation' => $OldRow['situation'] ?? null,
+            'flashback' => !empty($OldRow['flashback']) ? 'あり' : 'なし',
             'monologue' => !empty($OldRow['monologue']) ? 'あり' : 'なし',
         ];
         // 更新後の表示値（FKは新id→名称解決。新id==旧idは旧名称を再利用）
@@ -165,12 +179,17 @@ try {
             ? ($OldRow['charaname'] ?? null)
             : $ResolveCharaName($CharaId);
         $NewDisplay = [
-            'charaId'   => $NewCharaName,
+            'charaId'   => $NewCharaName ?? $Speaker,
             'content'   => $Content,
             'situation' => $Situation,
+            'flashback' => !empty($Input['Flashback']) ? 'あり' : 'なし',
             'monologue' => $Monologue ? 'あり' : 'なし',
         ];
         $Detail = HistoryDetail::Update($Content, $OldDisplay, $NewDisplay, $Labels);
+    }
+
+    if ($Speaker !== null && ($Input['RegisterSpeaker'] ?? false) === true) {
+        SpeakerPreset::Register($Pdo, $WorkId, [$Speaker]);
     }
 
     /** 作品情報の更新年月日を更新 */

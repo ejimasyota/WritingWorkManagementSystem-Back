@@ -22,6 +22,12 @@ $UserId = '';
 try {
     /** リクエストデータを取得 */
     $Input = Response::GetJsonInput();
+    $Labels = [
+        'eraName'     => '元号名',
+        'startYear'   => '開始年',
+        'endYear'     => '終了年',
+        'description' => '説明',
+    ];
     $CaleId = $Input['CaleId'] ?? null;
     $WorkId = $AuthWorkId ?? '';
     $EraName = $Input['EraName'] ?? '';
@@ -83,7 +89,7 @@ try {
         $NewCaleId = $Result['caleid'];
         $NewUpdateDate = $Result['updatedate'];
         // 更新履歴の詳細メッセージを生成（登録）
-        $Detail = HistoryDetail::Register($EraName);
+        $Detail = HistoryDetail::Register($EraName, $Input, $Labels);
 
     } else {
         /** 更新 */
@@ -133,12 +139,6 @@ try {
 
         /** 更新履歴の詳細メッセージを生成（更新・列単位差分） */
         // 差分対象の列 → 和名
-        $Labels = [
-            'eraName'     => '元号名',
-            'startYear'   => '開始年',
-            'endYear'     => '終了年',
-            'description' => '説明',
-        ];
         // 更新前の表示値
         $OldDisplay = [
             'eraName'     => $OldRow['eraname']     ?? null,

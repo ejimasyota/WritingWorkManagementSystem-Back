@@ -108,6 +108,12 @@ function SaveTimeline(): void
     try {
         /** リクエストデータを取得 */
         $Input = Response::GetJsonInput();
+        $Labels = [
+            'title'          => 'タイトル',
+            'eventDate'      => '発生時期',
+            'endDate'        => '終了時期',
+            'content'        => '内容',
+        ];
         $TimeId = $Input['TimeId'] ?? null;
         $WorkId = $AuthWorkId ?? '';
         $EventDate = $Input['EventDate'] ?? '';
@@ -238,7 +244,7 @@ function SaveTimeline(): void
             $NewTimeId = $Result['timeid'];
             $NewUpdateDate = $Result['updatedate'];
             // 更新履歴の詳細メッセージを生成（登録）
-            $Detail = HistoryDetail::Register($Title);
+            $Detail = HistoryDetail::Register($Title, $Input, $Labels + ['details'=>'年表明細']);
 
         } else {
             /** 差分履歴用：更新前の表示値を取得 */
@@ -291,12 +297,6 @@ function SaveTimeline(): void
 
             /* 更新履歴の詳細メッセージを生成（更新・列単位差分）
              * 元号（caleId/endCaleId）は日付から自動判定される派生値のため対象外。 */
-            $Labels = [
-                'title'          => 'タイトル',
-                'eventDate'      => '発生時期',
-                'endDate'        => '終了時期',
-                'content'        => '内容',
-            ];
             $OldDisplay = [
                 'title'          => $OldRow['title']     ?? null,
                 'eventDate'      => $OldRow['eventdate'] ?? null,

@@ -88,6 +88,14 @@ try {
     *  1. リクエスト取得
     * --------------------------------------------- */
     $Input = Response::GetJsonInput();
+    $Labels = [
+        'stageName'   => '舞台名',
+        'stageType'   => '舞台区分',
+        'parentStageId' => '親舞台',
+        'population'  => '人口',
+        'areaSize'    => '面積',
+        'description' => '説明',
+    ];
 
    /* ---------------------------------------------
     *  2. リクエスト内容定義
@@ -408,7 +416,7 @@ try {
         $NewStageId = $InsertResult['stageid'];
         $NewUpdateDate = $InsertResult['updatedate'];
         // 更新履歴の詳細メッセージを生成（登録）
-        $Detail = HistoryDetail::Register($StageName);
+        $Detail = HistoryDetail::Register($StageName, $Input, $Labels);
 
    /* ---------------------------------------------
     *  10. 更新処理
@@ -478,14 +486,6 @@ try {
 
         /* 更新履歴の詳細メッセージを生成（更新・列単位差分。画像は対象外） */
         // 差分対象の列 → 和名
-        $Labels = [
-            'stageName'   => '舞台名',
-            'stageType'   => '舞台区分',
-            'parentStageId' => '親舞台',
-            'population'  => '人口',
-            'areaSize'    => '面積',
-            'description' => '説明',
-        ];
         // 更新前の表示値（舞台区分はコード値のままでは読めないため名称へ変換する）
         $OldDisplay = [
             'stageName'   => $OldRow['stagename']   ?? null,

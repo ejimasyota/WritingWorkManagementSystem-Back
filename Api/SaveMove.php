@@ -26,6 +26,13 @@ $UserId = '';
 try {
     /** リクエストデータを取得 */
     $Input = Response::GetJsonInput();
+    $Labels = [
+        'moveName'    => '技名',
+        'description' => '説明',
+        'powerId'     => '能力',
+        'conditions'  => '発動条件',
+        'risk'        => '代償・副作用',
+    ];
     $MoveId = $Input['MoveId'] ?? null;
     $WorkId = $AuthWorkId ?? '';
     $MoveName = $Input['MoveName'] ?? '';
@@ -96,7 +103,7 @@ try {
         $NewUpdateDate = $Result['updatedate'];
 
         // 更新履歴の詳細メッセージを生成（登録）
-        $Detail = HistoryDetail::Register($MoveName);
+        $Detail = HistoryDetail::Register($MoveName, $Input, $Labels);
 
     } else {
         /** 更新前の表示値を取得（列単位差分用。FK能力は名称へ解決するためJOIN） */
@@ -177,13 +184,6 @@ try {
             return $ResolveName($Table, $IdCol, $NameCol, $NewId);
         };
 
-        $Labels = [
-            'moveName'    => '技名',
-            'description' => '説明',
-            'powerId'     => '能力',
-            'conditions'  => '発動条件',
-            'risk'        => '代償・副作用',
-        ];
         // 表形式の項目はJSONのままでは差分が読めないため、表示値へ整形して比較する
         $OldDisplay = [
             'moveName'    => $OldRow['movename']    ?? null,

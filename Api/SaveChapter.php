@@ -33,6 +33,12 @@ function SaveChapter(): void
     try {
         /** リクエストデータを取得 */
         $Input = Response::GetJsonInput();
+        $Labels = [
+            'chapterName' => 'チャプター名',
+            'description' => '概要',
+            'timeId'      => '関連年表',
+            'charaText'   => '関連キャラ',
+        ];
         $ChapterId = $Input['ChapterId'] ?? null;
         $WorkId = $AuthWorkId ?? '';
         $ChapterName = trim((string) ($Input['ChapterName'] ?? ''));
@@ -167,7 +173,7 @@ function SaveChapter(): void
             $NewChapterId = $Result['chapterid'];
             $NewUpdateDate = $Result['updatedate'];
             // 更新履歴の詳細メッセージを生成（登録）
-            $Detail = HistoryDetail::Register($ChapterName);
+            $Detail = HistoryDetail::Register($ChapterName, $Input, $Labels);
 
         } else {
             /** 差分履歴用：更新前の表示値を取得（FKの関連年表は名称へ解決） */
@@ -230,12 +236,6 @@ function SaveChapter(): void
                     $NewTimelineTitle = $TimeRow ? $TimeRow['nm'] : null;
                 }
             }
-            $Labels = [
-                'chapterName' => 'チャプター名',
-                'description' => '概要',
-                'timeId'      => '関連年表',
-                'charaText'   => '関連キャラ',
-            ];
             $OldDisplay = [
                 'chapterName' => $OldRow['chaptername']   ?? null,
                 'description' => $OldRow['description']   ?? null,

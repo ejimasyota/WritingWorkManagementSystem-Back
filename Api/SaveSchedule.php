@@ -29,6 +29,13 @@ function SaveSchedule(): void
     try {
         /** リクエストデータを取得 */
         $Input = Response::GetJsonInput();
+        $Labels = [
+            'title'       => 'タイトル',
+            'startDate'   => '開始日',
+            'endDate'     => '終了日',
+            'color'       => '色',
+            'description' => '説明',
+        ];
         $ScheduleId = $Input['ScheduleId'] ?? null;
         $WorkId = $AuthWorkId ?? '';
         $Title = $Input['Title'] ?? '';
@@ -95,7 +102,7 @@ function SaveSchedule(): void
             $NewUpdateDate = $Result['updatedate'];
 
             // 更新履歴の詳細メッセージを生成（登録）
-            $Detail = HistoryDetail::Register($Title);
+            $Detail = HistoryDetail::Register($Title, $Input, $Labels);
 
         } else {
             /** 差分履歴用：更新前の表示値を取得（FKなし） */
@@ -147,13 +154,6 @@ function SaveSchedule(): void
 
             /** 更新履歴の詳細メッセージを生成（更新・列単位差分） */
             // 差分対象の列 → 和名（PK/workId/監査列は対象外）
-            $Labels = [
-                'title'       => 'タイトル',
-                'startDate'   => '開始日',
-                'endDate'     => '終了日',
-                'color'       => '色',
-                'description' => '説明',
-            ];
             // 更新前の表示値
             $OldDisplay = [
                 'title'       => $OldRow['title']       ?? null,

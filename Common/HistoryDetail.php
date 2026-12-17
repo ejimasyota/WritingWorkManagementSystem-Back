@@ -38,13 +38,23 @@ class HistoryDetail
      * @param string|null $Name 登録データの名称
      * @return string 構造化JSON文字列
      */
-    public static function Register(?string $Name): string
+    public static function Register(?string $Name, array $Input = [], array $Labels = []): string
     {
         $DisplayName = self::NameOrDefault($Name);
+        // 更新時と同じ表示項目に限定し、添付ファイルや制御用の入力を履歴に含めない。
+        $Changes = [];
+        foreach ($Labels as $Key => $Label) {
+            $Value = $Input[ucfirst($Key)] ?? null;
+            if ($Value === null || $Value === '' || $Value === []) continue;
+            if (is_bool($Value)) $Value = $Value ? 'あり' : 'なし';
+            if (is_array($Value)) $Value = self::Encode($Value);
+            $Changes[] = ['Label'=>$Label, 'Old'=>'', 'New'=>(string)$Value];
+        }
         return self::Encode([
+            'Changes' => $Changes,
             'Type'    => 'register',
             'Name'    => $DisplayName,
-            'Summary' => sprintf('新規に%sというデータを登録しました', $DisplayName),
+            'Summary' => sprintf('%sを登録（%d項目）', $DisplayName, count($Changes)),
         ]);
     }
 

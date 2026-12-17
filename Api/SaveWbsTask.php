@@ -65,6 +65,15 @@ function SaveWbsTaskAssignees(PDO $Pdo, $TaskId, array $AssigneeIds, string $Use
 try {
     /** リクエストデータを取得 */
     $Input = Response::GetJsonInput();
+    $Labels = [
+        'parentTaskName' => '親タスク',
+        'taskName'       => 'タスク名',
+        'description'    => '内容',
+        'assignees'      => '担当者',
+        'startDate'      => '開始予定日',
+        'endDate'        => '終了予定日',
+        'progress'       => '進捗率',
+    ];
     $TaskId = $Input['TaskId'] ?? null;
     $WorkId = $AuthWorkId ?? '';
     /** 所属するWBS（タスクは必ずいずれかのWBSに属する） */
@@ -418,7 +427,7 @@ try {
             SaveWbsTaskAssignees($Pdo, $NewTaskId, $AssigneeIds, $UserId);
 
             // 更新履歴の詳細メッセージを生成（登録）
-            $Detail = HistoryDetail::Register($TaskName);
+            $Detail = HistoryDetail::Register($TaskName, $Input, $Labels);
 
         } else {
             /** 更新 */
@@ -491,15 +500,6 @@ try {
             // 担当者は複数のため、並び順を揃えたうえでカンマ連結して比較する
             $SortedNewAssignees = $AssigneeIds;
             sort($SortedNewAssignees);
-            $Labels = [
-                'parentTaskName' => '親タスク',
-                'taskName'       => 'タスク名',
-                'description'    => '内容',
-                'assignees'      => '担当者',
-                'startDate'      => '開始予定日',
-                'endDate'        => '終了予定日',
-                'progress'       => '進捗率',
-            ];
             $OldDisplay = [
                 'parentTaskName' => $OldRow['parenttaskname'] ?? null,
                 'taskName'       => $OldRow['taskname']       ?? null,

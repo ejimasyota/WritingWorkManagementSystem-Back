@@ -24,6 +24,10 @@ $UserId = '';
 try {
     /** リクエストデータを取得 */
     $Input = Response::GetJsonInput();
+    $Labels = [
+        'title'   => 'タイトル',
+        'content' => '内容',
+    ];
     $MemoId = $Input['MemoId'] ?? null;
     $WorkId = $AuthWorkId ?? '';
     $Title = $Input['Title'] ?? '';
@@ -121,7 +125,7 @@ try {
         $NewUpdateDate = $Result['updatedate'];
 
         // 更新履歴の詳細メッセージを生成（登録。タイトルを名称として使用）
-        $Detail = HistoryDetail::Register($Title);
+        $Detail = HistoryDetail::Register($Title, $Input, $Labels);
 
     } else {
         /** 更新の場合は自身の投稿かどうかを確認（title/contentは差分履歴用に取得。画像は対象外） */
@@ -178,10 +182,6 @@ try {
         $NewUpdateDate = $UpdateResult['updatedate'];
 
         // 更新履歴の詳細メッセージを生成（更新・列単位差分。FK列なし。画像は対象外）
-        $Labels = [
-            'title'   => 'タイトル',
-            'content' => '内容',
-        ];
         $OldDisplay = [
             'title'   => $MemoInfo['title']   ?? null,
             'content' => $MemoInfo['content'] ?? null,

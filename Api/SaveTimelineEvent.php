@@ -62,6 +62,17 @@ function SaveTimelineEvent(): void
     try {
         /** リクエストデータを取得 */
         $Input = Response::GetJsonInput();
+        $Labels = [
+            'title'     => '出来事タイトル',
+            'startDate' => '開始年月日',
+            'startTime' => '開始時分',
+            'endDate'   => '終了年月日',
+            'endTime'   => '終了時分',
+            'content'   => '内容',
+            'charaText' => '関連キャラ',
+            'stageText' => '関連舞台',
+            'buildText' => '関連建物',
+        ];
         $TimeEventId = $Input['TimeEventId'] ?? null;
         $TimeId = $Input['TimeId'] ?? null;
         $WorkId = $AuthWorkId ?? '';
@@ -213,7 +224,7 @@ function SaveTimelineEvent(): void
             $NewTimeEventId = $Result['timeeventid'];
             $NewUpdateDate = $Result['updatedate'];
             // 更新履歴の詳細メッセージを生成（登録）
-            $Detail = HistoryDetail::Register($Title);
+            $Detail = HistoryDetail::Register($Title, $Input, $Labels);
 
         } else {
             /** 差分履歴用：更新前の値を取得 */
@@ -285,17 +296,6 @@ function SaveTimelineEvent(): void
                 'BuildInfo', 'BuildId', 'BuildInfo', 'buildId', 'buildName'
             );
 
-            $Labels = [
-                'title'     => '出来事タイトル',
-                'startDate' => '開始年月日',
-                'startTime' => '開始時分',
-                'endDate'   => '終了年月日',
-                'endTime'   => '終了時分',
-                'content'   => '内容',
-                'charaText' => '関連キャラ',
-                'stageText' => '関連舞台',
-                'buildText' => '関連建物',
-            ];
             $OldDisplay = [
                 'title'     => $OldRow['title']     ?? null,
                 'startDate' => $OldRow['startdate'] ?? null,

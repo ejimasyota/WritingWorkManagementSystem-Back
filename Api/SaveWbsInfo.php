@@ -28,6 +28,7 @@ $UserId = '';
 try {
     /** リクエストデータを取得 */
     $Input = Response::GetJsonInput();
+    $Labels = ['wbsName'=>'WBS名','description'=>'説明','startDate'=>'開始日','endDate'=>'終了日'];
     $WbsId = $Input['WbsId'] ?? null;
     $WorkId = $AuthWorkId ?? '';
     $WbsName = $Input['WbsName'] ?? '';
@@ -160,7 +161,7 @@ try {
         $NewUpdateDate = $Result['updatedate'];
 
         // 更新履歴の詳細メッセージを生成（登録）
-        $Detail = HistoryDetail::Register($WbsName);
+        $Detail = HistoryDetail::Register($WbsName, $Input, $Labels);
 
     } else {
         /** 更新 */

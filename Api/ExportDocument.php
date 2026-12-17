@@ -1440,7 +1440,7 @@ function GetSerifInfo(PDO $Pdo, string $WorkId, string $OrderDirection): array {
     // 1. クエリを定義
     $Stmt = $Pdo->prepare("
         SELECT
-            c.charaName AS \"CharaName\",
+            (CASE WHEN s.flashback THEN '回想 : ' ELSE '' END || COALESCE(c.charaName, s.speaker)) AS \"CharaName\",
             s.content AS \"Content\",
             s.monologue AS \"Monologue\",
             s.situation AS \"Situation\"
@@ -1505,7 +1505,7 @@ function GetExchangeRowInfo(PDO $Pdo, string $WorkId): array {
         SELECT
             r.exchangeId AS \"ExchangeId\",
             r.indexNum AS \"IndexNum\",
-            COALESCE(c.charaName, r.speaker) AS \"Speaker\",
+            (CASE WHEN r.flashback THEN '回想 : ' ELSE '' END || COALESCE(c.charaName, r.speaker)) AS \"Speaker\",
             CASE WHEN r.actionLine THEN r.content ELSE COALESCE(s.content, r.content) END AS \"Content\",
             r.actionLine AS \"ActionLine\",
             COALESCE(s.monologue, r.monologue) AS \"Monologue\",

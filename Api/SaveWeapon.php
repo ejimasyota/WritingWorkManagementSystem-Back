@@ -46,6 +46,10 @@ try {
     *  1. リクエスト取得
     * --------------------------------------------- */
     $Input = Response::GetJsonInput();
+    $Labels = [
+        'weaponName'  => '武器名',
+        'description' => '説明',
+    ];
 
    /* ---------------------------------------------
     *  2. リクエスト内容定義
@@ -174,7 +178,7 @@ try {
         $NewUpdateDate = $InsertResult['updatedate'];
 
         // 更新履歴の詳細メッセージを生成（登録）
-        $Detail = HistoryDetail::Register($WeaponName);
+        $Detail = HistoryDetail::Register($WeaponName, $Input, $Labels);
 
    /* ---------------------------------------------
     *  10. 更新処理
@@ -229,10 +233,6 @@ try {
         $NewUpdateDate = $UpdateResult['updatedate'];
 
         /* 更新履歴の詳細メッセージを生成（更新・列単位差分。FKなし、画像は対象外） */
-        $Labels = [
-            'weaponName'  => '武器名',
-            'description' => '説明',
-        ];
         $OldDisplay = [
             'weaponName'  => $OldRow['weaponname']  ?? null,
             'description' => $OldRow['description']  ?? null,

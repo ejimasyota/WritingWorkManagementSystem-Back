@@ -65,7 +65,7 @@ try {
 
     $OrderDirection = $SortOrder === 'desc' ? 'DESC' : 'ASC';
     $StoryStmt = $Pdo->prepare("
-        SELECT sr.indexNum, COALESCE(c.charaName, sr.narrator) AS narrator, sr.actionLine, sr.content
+        SELECT sr.indexNum, (CASE WHEN sr.flashback THEN '回想 : ' ELSE '' END || COALESCE(c.charaName, sr.narrator)) AS narrator, sr.actionLine, sr.content
         FROM StoryRows sr
         LEFT JOIN CharacterInfo c ON c.charaId = sr.narratorCharaId
         WHERE sr.storyId = :storyId

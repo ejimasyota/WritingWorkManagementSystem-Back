@@ -46,6 +46,7 @@ final class NarrativeBundle
                 if (($Group < 1 || $Group > 4) && !($Group === 0 && $Id)) throw new InvalidArgumentException('起承転結を指定してください');
                 $Values['StructureType'] = $Group;
             } else {
+                $Values['Flashback'] = !$ActionLine && !empty($Row['Flashback']) ? 't' : 'f';
                 $Values['ActionLine'] = $ActionLine ? 't' : 'f';
                 $CharacterKey = $Kind === 'Story' ? 'NarratorCharaId' : 'CharaId';
                 $NameKey = $Kind === 'Story' ? 'Narrator' : 'Speaker';
@@ -195,8 +196,54 @@ final class NarrativeBundle
         }
         SpeakerPreset::Register($Pdo, $WorkId, $Values['SpeakerNames'] ?? []);
         $Pdo->prepare('UPDATE WorkInfo SET updateDate = CURRENT_TIMESTAMP(3),updateUser = :user WHERE workId = :workId')->execute([':user'=>$UserId,':workId'=>$WorkId]);
+        // 行番号に沿って、並び替え・追加・削除も含め保存前後の値を比較する。
+        $characters = [];
+        $serifs = [];
+        if ($Kind !== 'Plot') {
+            $stmt = $Pdo->prepare('SELECT charaId, charaName FROM CharacterInfo WHERE workId = :workId');
+            $stmt->execute([':workId'=>$WorkId]);
+            $characters = $stmt->fetchAll(PDO::FETCH_KEY_PAIR);
+        }
+        if ($Kind === 'Exchange') {
+            $stmt = $Pdo->prepare('SELECT serifId, content FROM SerifInfo WHERE workId = :workId');
+            $stmt->execute([':workId'=>$WorkId]);
+            $serifs = $stmt->fetchAll(PDO::FETCH_KEY_PAIR);
+        }
+        $snapshot = static function(array $parent, array $rows) use ($ParentValues, $characters, $serifs): array {
+            $parent = array_change_key_case($parent);
+            $result = [];
+            $labels = ['StoryName'=>'ストーリー名', 'PlotName'=>'プロット名', 'ExchangeName'=>'掛け合い名',
+                'ProductionType'=>'制作区分', 'PlotId'=>'関連プロットID', 'Description'=>'概要'];
+            foreach ($ParentValues as $key => $_) $result[$labels[$key]] = $parent[strtolower($key)] ?? null;
+            foreach ($rows as $row) {
+                $row = array_change_key_case($row);
+                $parts = [];
+                $characterId = $row['narratorcharaid'] ?? $row['charaid'] ?? null;
+                $speaker = $characterId ? ($characters[$characterId] ?? '') . '（ID '.$characterId.'）' : ($row['narrator'] ?? $row['speaker'] ?? '');
+                if ($speaker !== '') $parts[] = '発言者　'.$speaker;
+                if (!empty($row['serifid'])) $parts[] = 'セリフ（ID '.$row['serifid'].'）'.($serifs[$row['serifid']] ?? '');
+                if (isset($row['feeling'])) $parts[] = '心境　'.$row['feeling'];
+                if (isset($row['content'])) $parts[] = '内容　'.$row['content'];
+                foreach (['flashback'=>'回想','actionline'=>'動作描写','monologue'=>'モノローグ'] as $key=>$label) {
+                    if (in_array($row[$key] ?? false, [true,'t',1], true)) $parts[] = $label;
+                }
+                $result[(isset($row['structuretype']) ? (['未設定','起','承','転','結'][$row['structuretype']] ?? '未設定').' ' : '').$row['indexnum'].'行目'] = implode("\n", $parts);
+            }
+            return $result;
+        };
+        $before = $snapshot($Parent ?? [], $Existing);
+        $after = $snapshot($ParentValues, $Values['Rows']);
+        $changes = [];
+        foreach ($after + $before as $key => $_) {
+            $old = (string)($before[$key] ?? '');
+            $new = (string)($after[$key] ?? '');
+            if ($old !== $new) $changes[] = ['Label'=>$key,'Old'=>$old,'New'=>$new];
+        }
+        $detail = json_encode(['Type'=>empty($Input[$IdColumn])?'register':'update','Name'=>$Values['Name'],
+            'Summary'=>$Values['Name'].'（'.(empty($Input[$IdColumn]) ? '登録' : '変更').' '.count($changes).'件）','Changes'=>$changes], JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
+        if (!$changes) return [$IdColumn=>$Id,'UpdateDate'=>$Saved['updatedate']];
         $History = $Pdo->prepare('INSERT INTO UpdateHistory (workId,functionName,operation,detail,registDate,updateDate,registUser,updateUser) VALUES (:workId,:screen,:operation,:detail,CURRENT_TIMESTAMP(3),CURRENT_TIMESTAMP(3),:user,:user)');
-        $History->execute([':workId'=>$WorkId,':screen'=>['Story'=>'ストーリー作成','Plot'=>'プロット作成','Exchange'=>'掛け合い'][$Kind],':operation'=>empty($Input[$IdColumn])?'登録':'更新',':detail'=>$Values['Name'].'（'.count($Values['Rows']).'行）',':user'=>$UserId]);
+        $History->execute([':workId'=>$WorkId,':screen'=>['Story'=>'ストーリー作成','Plot'=>'プロット作成','Exchange'=>'掛け合い'][$Kind],':operation'=>empty($Input[$IdColumn])?'登録':'更新',':detail'=>$detail,':user'=>$UserId]);
         return [$IdColumn=>$Id,'UpdateDate'=>$Saved['updatedate']];
     }
 }

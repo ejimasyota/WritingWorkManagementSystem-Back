@@ -145,6 +145,52 @@ try {
     *  1. リクエスト取得
     * --------------------------------------------- */ 
     $Input = Response::GetJsonInput();
+    $Labels = [
+        'charaName'        => 'キャラ名',
+        'furigana'         => 'フリガナ',
+        'nickname'         => 'ニックネーム',
+        'alias'            => '二つ名',
+        'gender'           => '性別',
+        'bloodType'        => '血液型',
+        'birthDate'        => '生年月日',
+        'age'              => '年齢',
+        'height'           => '身長',
+        'weight'           => '体重',
+        'deathDate'        => '没年月日',
+        'causeOfDeath'     => '死因',
+        'raceId'           => '種族',
+        'orgId'            => '組織',
+        'teamId'           => 'チーム',
+        'classId'          => '階級',
+        'affiliations'     => '所属履歴',
+        'powers'           => '能力',
+        'weapons'          => '武器',
+        'moves'            => '技',
+        'roleInfo'         => '役割',
+        'personality'      => '性格',
+        'birthplaceId'     => '出身地',
+        'biography'        => '生い立ち・経歴',
+        'firstPerson'      => '一人称',
+        'secondPerson'     => '二人称',
+        'purpose'          => '目的',
+        'belief'           => '信念',
+        'likes'            => '好きな物',
+        'dislikes'         => '嫌いな物',
+        'landmine'         => '地雷',
+        'strongPoint'      => '長所',
+        'weakPoint'        => '短所',
+        'note'             => '備考',
+        'habit'            => '癖',
+        'verbalTic'        => '口癖',
+        'hobby'            => '趣味',
+        'hairColor'        => '髪色',
+        'eyeColor'         => '目の色',
+        'skinColor'        => '肌の色',
+        'model'            => 'モデル',
+        'appearanceRemarks' => '身体備考',
+        'transition'       => '変遷',
+        'pendingSetting'   => '検討中・未確定の設定',
+    ];
     
    /* ---------------------------------------------
     *  2. リクエスト内容定義
@@ -677,7 +723,7 @@ try {
         // 28. 更新年月日取得
         $NewUpdateDate = $ResultRow['updatedate'];
         // 29. 更新履歴の詳細メッセージを生成（登録）
-        $Detail = HistoryDetail::Register($CharaName);
+        $Detail = HistoryDetail::Register($CharaName, $Input, $Labels);
 
     /* ---------------------------------------------
      * 10. 更新処理（CharaIdが存在する場合）
@@ -953,52 +999,6 @@ try {
         $MoveHistoryNameMap   = $ResolveNameMap('MoveInfo',   'moveId',   'moveName',   array_values(array_unique(array_merge($OldMoveIds,   $MoveIds))))   + $MoveNameMap;
 
         // 差分対象の列 → 和名（この範囲・順序で差分判定する。性別・血液型・画像・タグは対象外）
-        $Labels = [
-            'charaName'        => 'キャラ名',
-            'furigana'         => 'フリガナ',
-            'nickname'         => 'ニックネーム',
-            'alias'            => '二つ名',
-            'gender'           => '性別',
-            'bloodType'        => '血液型',
-            'birthDate'        => '生年月日',
-            'age'              => '年齢',
-            'height'           => '身長',
-            'weight'           => '体重',
-            'deathDate'        => '没年月日',
-            'causeOfDeath'     => '死因',
-            'raceId'           => '種族',
-            'orgId'            => '組織',
-            'teamId'           => 'チーム',
-            'classId'          => '階級',
-            'affiliations'     => '所属履歴',
-            'powers'           => '能力',
-            'weapons'          => '武器',
-            'moves'            => '技',
-            'roleInfo'         => '役割',
-            'personality'      => '性格',
-            'birthplaceId'     => '出身地',
-            'biography'        => '生い立ち・経歴',
-            'firstPerson'      => '一人称',
-            'secondPerson'     => '二人称',
-            'purpose'          => '目的',
-            'belief'           => '信念',
-            'likes'            => '好きな物',
-            'dislikes'         => '嫌いな物',
-            'landmine'         => '地雷',
-            'strongPoint'      => '長所',
-            'weakPoint'        => '短所',
-            'note'             => '備考',
-            'habit'            => '癖',
-            'verbalTic'        => '口癖',
-            'hobby'            => '趣味',
-            'hairColor'        => '髪色',
-            'eyeColor'         => '目の色',
-            'skinColor'        => '肌の色',
-            'model'            => 'モデル',
-            'appearanceRemarks' => '身体備考',
-            'transition'       => '変遷',
-            'pendingSetting'   => '検討中・未確定の設定',
-        ];
 
         // 更新前の表示値（FKは名称）
         $OldDisplay = [

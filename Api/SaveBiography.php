@@ -45,6 +45,12 @@ try {
     *  1. リクエスト取得
     * --------------------------------------------- */
     $Input = Response::GetJsonInput();
+    $Labels = [
+        'charaId'   => 'キャラクター',
+        'eventDate' => '年月日',
+        'age'       => '年齢',
+        'content'   => '内容',
+    ];
 
    /* ---------------------------------------------
     *  2. リクエスト内容定義
@@ -153,7 +159,7 @@ try {
         $NewBiographyId = $ResultRow['biographyid'];
         $NewUpdateDate = $ResultRow['updatedate'];
         // 7. 更新履歴の詳細メッセージを生成（登録。名称は対象キャラ名）
-        $Detail = HistoryDetail::Register($ResolveCharaName($CharaId));
+        $Detail = HistoryDetail::Register($ResolveCharaName($CharaId), $Input, array_diff_key($Labels, ['charaId'=>true]));
 
    /* ---------------------------------------------
     *  8. 更新処理（BiographyIdが存在する場合）
@@ -208,12 +214,6 @@ try {
 
         /* 7. 更新履歴の詳細メッセージを生成（更新・列単位差分） */
         // 差分対象の列 → 和名（PK/workId/監査列は対象外。FKは概念名）
-        $Labels = [
-            'charaId'   => 'キャラクター',
-            'eventDate' => '年月日',
-            'age'       => '年齢',
-            'content'   => '内容',
-        ];
         // 更新前の表示値（FKは旧名称）
         $OldDisplay = [
             'charaId'   => $OldRow['charaname'] ?? null,

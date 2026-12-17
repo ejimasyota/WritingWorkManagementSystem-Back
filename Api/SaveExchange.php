@@ -27,6 +27,17 @@ $UserId = '';
 
 try {
     $Input = Response::GetJsonInput();
+    $Labels = [
+        'exchangeName' => '掛け合い名',
+        'description'  => '概要',
+    ];
+    $RowLabels = [
+        'speaker' => '発言者',
+        'content' => 'セリフ',
+        'feeling' => '心境',
+        'flashback' => '回想内のセリフ',
+        'actionLine' => '動作描写行',
+    ];
     $Mode = $Input['Mode'] ?? 'row';
     if ($Mode === 'bundle') {
         $UserId = $AuthUserId;
@@ -120,7 +131,7 @@ try {
             $NewUpdateDate = $Result['updatedate'];
 
             // 更新履歴の詳細メッセージを生成（登録）
-            $Detail = HistoryDetail::Register($ExchangeName);
+            $Detail = HistoryDetail::Register($ExchangeName, $Input, $Labels);
         } else {
             /* 差分履歴用：更新前の表示値を取得（FK列なし） */
             $OldRowStmt = $Pdo->prepare("
@@ -156,10 +167,6 @@ try {
             $NewUpdateDate = $UpdateResult['updatedate'];
 
             // 更新履歴の詳細メッセージを生成（更新・列単位差分）
-            $Labels = [
-                'exchangeName' => '掛け合い名',
-                'description'  => '概要',
-            ];
             $OldDisplay = [
                 'exchangeName' => $OldRow['exchangename'] ?? null,
                 'description'  => $OldRow['description']  ?? null,
@@ -283,10 +290,10 @@ try {
 
             $Stmt = $Pdo->prepare("
                 INSERT INTO ExchangeRows (
-                    exchangeId, indexNum, charaId, speaker, serifId, content, monologue, actionLine, feeling,
+                    exchangeId, indexNum, charaId, speaker, serifId, content, monologue, flashback, actionLine, feeling,
                     registDate, updateDate, registUser, updateUser
                 ) VALUES (
-                    :exchangeId, :indexNum, :charaId, :speaker, :serifId, :content, :monologue, :actionLine, :feeling,
+                    :exchangeId, :indexNum, :charaId, :speaker, :serifId, :content, :monologue, :flashback, :actionLine, :feeling,
                     CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3), :registUser, :updateUser
                 )
                 RETURNING exchangeRowId, updateDate
@@ -299,6 +306,7 @@ try {
                 ':serifId' => $SerifId,
                 ':content' => $Content,
                 ':monologue' => $Monologue ? 't' : 'f',
+                ':flashback' => !$ActionLine && !empty($Input['Flashback']) ? 't' : 'f',
                 ':actionLine' => $ActionLine ? 't' : 'f',
                 ':feeling' => $Feeling,
                 ':registUser' => $UserId,
@@ -309,13 +317,13 @@ try {
             $NewUpdateDate = $Result['updatedate'];
 
             // 更新履歴の詳細メッセージを生成（登録。掛け合い名を名称として扱う）
-            $Detail = HistoryDetail::Register($OwnerRow['exchangename'] ?? null);
+            $Detail = HistoryDetail::Register($OwnerRow['exchangename'] ?? null, $Input, $RowLabels);
         } else {
             /* ---------- 更新 ---------- */
             /* 楽観ロックチェック：並び順の入替でupdateDateが先に書き換わるため、
              * 入替前の時点で一致を判定する（ストーリー行と同じ扱い） */
             $CurrentRowStmt = $Pdo->prepare("
-                SELECT r.exchangeRowId, r.indexNum, r.charaId, r.speaker, r.serifId, r.content, r.feeling, r.actionLine,
+                SELECT r.exchangeRowId, r.indexNum, r.charaId, r.speaker, r.serifId, r.content, r.feeling, r.flashback, r.actionLine,
                        c.charaName AS charaName, s.content AS serifContent
                 FROM ExchangeRows r
                 LEFT JOIN CharacterInfo c ON r.charaId = c.charaId
@@ -420,7 +428,7 @@ try {
                     serifId = :serifId,
                     content = :content,
                     monologue = :monologue,
-                    actionLine = :actionLine,
+                    flashback = :flashback, actionLine = :actionLine,
                     feeling = :feeling,
                     updateDate = CURRENT_TIMESTAMP(3),
                     updateUser = :updateUser
@@ -436,6 +444,7 @@ try {
                 ':serifId' => $SerifId,
                 ':content' => $Content,
                 ':monologue' => $Monologue ? 't' : 'f',
+                ':flashback' => !$ActionLine && !empty($Input['Flashback']) ? 't' : 'f',
                 ':actionLine' => $ActionLine ? 't' : 'f',
                 ':feeling' => $Feeling,
                 ':updateUser' => $UserId
@@ -444,16 +453,12 @@ try {
 
             /* 更新履歴の詳細メッセージを生成（更新・列単位差分。並び順は対象外）
              * 発言者・セリフはプルダウン選択と自由入力のどちらでも読める形へ寄せる */
-            $Labels = [
-                'speaker' => '発言者',
-                'content' => 'セリフ',
-                'feeling' => '心境',
-                'actionLine' => '動作描写行',
-            ];
+            $Labels = $RowLabels;
             $OldDisplay = [
                 'speaker' => $CurrentRow['charaname']    ?? ($CurrentRow['speaker'] ?? null),
                 'content' => $CurrentRow['serifcontent'] ?? ($CurrentRow['content'] ?? null),
                 'feeling' => $CurrentRow['feeling']      ?? null,
+                'flashback' => !empty($CurrentRow['flashback']) ? 'あり' : 'なし',
                 'actionLine' => !empty($CurrentRow['actionline']) ? 'あり' : 'なし',
             ];
             /* 新しい発言者名・セリフ内容を解決する（未変更なら旧値を再利用） */
@@ -483,6 +488,7 @@ try {
                 'speaker' => $NewSpeakerDisplay,
                 'content' => $NewContentDisplay,
                 'feeling' => $Feeling,
+                'flashback' => !empty($Input['Flashback']) ? 'あり' : 'なし',
                 'actionLine' => $ActionLine ? 'あり' : 'なし',
             ];
             $Detail = HistoryDetail::Update($OwnerRow['exchangename'] ?? null, $OldDisplay, $NewDisplay, $Labels);

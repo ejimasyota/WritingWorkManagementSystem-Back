@@ -46,6 +46,10 @@ try {
     *  1. リクエスト取得
     * --------------------------------------------- */
     $Input = Response::GetJsonInput();
+    $Labels = [
+        'itemName'    => 'アイテム名',
+        'description' => '説明',
+    ];
 
    /* ---------------------------------------------
     *  2. リクエスト内容定義
@@ -173,7 +177,7 @@ try {
         $NewUpdateDate = $InsertResult['updatedate'];
 
         // 更新履歴の詳細メッセージを生成（登録）
-        $Detail = HistoryDetail::Register($ItemName);
+        $Detail = HistoryDetail::Register($ItemName, $Input, $Labels);
 
    /* ---------------------------------------------
     *  10. 更新処理
@@ -231,10 +235,6 @@ try {
         $NewUpdateDate = $UpdateResult['updatedate'];
 
         /* 更新履歴の詳細メッセージを生成（更新・列単位差分。FKなし、画像は対象外） */
-        $Labels = [
-            'itemName'    => 'アイテム名',
-            'description' => '説明',
-        ];
         $OldDisplay = [
             'itemName'    => $OldRow['itemname']    ?? null,
             'description' => $OldRow['description']  ?? null,

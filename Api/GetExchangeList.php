@@ -185,7 +185,7 @@ try {
                     s.content AS \"SerifContent\",
                     r.content AS \"Content\",
                     r.monologue AS \"Monologue\",
-                    r.actionLine AS \"ActionLine\",
+                    r.flashback AS \"Flashback\", r.actionLine AS \"ActionLine\",
                     s.monologue AS \"SerifMonologue\",
                     r.feeling AS \"Feeling\",
                     r.registDate AS \"RegistDate\",

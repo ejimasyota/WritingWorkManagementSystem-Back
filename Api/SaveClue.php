@@ -21,6 +21,11 @@ $UserId = '';
 try {
     /** リクエストデータを取得 */
     $Input = Response::GetJsonInput();
+    $Labels = [
+        'title'          => 'タイトル',
+        'content'        => '内容',
+        'recoveryStatus' => '回収方法',
+    ];
     $ClueId = $Input['ClueId'] ?? null;
     $WorkId = $AuthWorkId ?? '';
     $Title = $Input['Title'] ?? '';
@@ -80,7 +85,7 @@ try {
         $NewUpdateDate = $Result['updatedate'];
 
         // 更新履歴の詳細メッセージを生成（登録）
-        $Detail = HistoryDetail::Register($Title);
+        $Detail = HistoryDetail::Register($Title, $Input, $Labels);
 
     } else {
         /** 更新 */
@@ -127,11 +132,6 @@ try {
         $NewUpdateDate = $UpdateResult['updatedate'];
 
         // 更新履歴の詳細メッセージを生成（更新・列単位差分。FK列なし）
-        $Labels = [
-            'title'          => 'タイトル',
-            'content'        => '内容',
-            'recoveryStatus' => '回収方法',
-        ];
         $OldDisplay = [
             'title'          => $OldRow['title']          ?? null,
             'content'        => $OldRow['content']        ?? null,

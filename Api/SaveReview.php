@@ -30,6 +30,10 @@ function SaveReview(): void
     try {
         /** リクエストデータを取得 */
         $Input = Response::GetJsonInput();
+        $Labels = [
+            'evaluation'    => '評価',
+            'reviewContent' => 'レビュー内容',
+        ];
         $ReviewId = $Input['ReviewId'] ?? null;
         $WorkId = $AuthWorkId ?? '';
         $ReviewContent = $Input['ReviewContent'] ?? '';
@@ -93,7 +97,7 @@ function SaveReview(): void
             $NewUpdateDate = $Result['updatedate'];
 
             // 更新履歴の詳細メッセージを生成（登録。レビュアー名を名称として使用）
-            $Detail = HistoryDetail::Register($ReviewerName);
+            $Detail = HistoryDetail::Register($ReviewerName, $Input, $Labels);
 
         } else {
             /** 更新 - 自分が登録したレビューのみ更新可能 */
@@ -143,10 +147,6 @@ function SaveReview(): void
             /* 更新履歴の詳細メッセージを生成（更新・列単位差分。FK列なし）
              * レビュアー名は画面からの入力を受け付けず常にログインユーザーのIDとなるため、
              * 差分の対象からは除く */
-            $Labels = [
-                'evaluation'    => '評価',
-                'reviewContent' => 'レビュー内容',
-            ];
             $OldDisplay = [
                 'evaluation'    => CodeLabel::Get('Review', $OldRow['evaluation'] ?? null),
                 'reviewContent' => $OldRow['reviewcontent'] ?? null,

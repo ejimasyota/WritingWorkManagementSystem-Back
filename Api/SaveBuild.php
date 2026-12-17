@@ -46,6 +46,13 @@ try {
     *  1. リクエスト取得
     * --------------------------------------------- */
     $Input = Response::GetJsonInput();
+    $Labels = [
+        'buildName'   => '建物名',
+        'buildDate'   => '建築日',
+        'height'      => '高さ',
+        'area'        => '面積',
+        'description' => '説明',
+    ];
 
    /* ---------------------------------------------
     *  2. リクエスト内容定義
@@ -185,7 +192,7 @@ try {
         $NewBuildId = $InsertResult['buildid'];
         $NewUpdateDate = $InsertResult['updatedate'];
         // 更新履歴の詳細メッセージを生成（登録）
-        $Detail = HistoryDetail::Register($BuildName);
+        $Detail = HistoryDetail::Register($BuildName, $Input, $Labels);
 
    /* ---------------------------------------------
     *  10. 更新処理
@@ -250,13 +257,6 @@ try {
 
         /* 更新履歴の詳細メッセージを生成（更新・列単位差分。画像は対象外） */
         // 差分対象の列 → 和名
-        $Labels = [
-            'buildName'   => '建物名',
-            'buildDate'   => '建築日',
-            'height'      => '高さ',
-            'area'        => '面積',
-            'description' => '説明',
-        ];
         // 更新前の表示値
         $OldDisplay = [
             'buildName'   => $OldRow['buildname']   ?? null,
