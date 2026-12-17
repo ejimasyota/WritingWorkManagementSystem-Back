@@ -8,6 +8,7 @@ require_once __DIR__ . '/../Common/Database.php';
 require_once __DIR__ . '/../Common/Logger.php';
 require_once __DIR__ . '/../Common/Response.php';
 require_once __DIR__ . '/../Common/Auth.php';
+require_once __DIR__ . '/../Common/RelationMaster.php';
 
 // GETメソッドのみ許可
 if ($_SERVER['REQUEST_METHOD'] !== 'GET') {
@@ -102,6 +103,7 @@ try {
     Logger::Info($FunctionName, '一覧取得処理終了', $UserId);
 
     Response::Success([
+        'RelationMasterList' => RelationMaster::Rows($Pdo, $WorkId),
         'ObjectList' => $ObjectList,
         'RelationList' => $RelationList,
         'CharacterList' => $CharacterList

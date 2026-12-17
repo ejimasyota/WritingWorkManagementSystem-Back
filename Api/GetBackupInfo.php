@@ -151,7 +151,7 @@ try {
         'timelineinfo', 'storyinfo', 'storyrows', 'plotinfo', 'plotrows', 'clueinfo', 'terminfo',
         'serifinfo', 'exchangeinfo', 'exchangerows',
         'conversationinfo', 'biographyinfo', 'scheduleinfo',
-        'workmemoinfo', 'reviewinfo', 'taginfo', 'speakerpresetinfo'
+        'workmemoinfo', 'reviewinfo', 'taginfo', 'speakerpresetinfo', 'relationmasterinfo'
     );
 
     $Stream = fopen('php://temp', 'w+');

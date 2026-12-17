@@ -55,7 +55,7 @@ try {
     Database::BeginTransaction();
 
     /** 空文字をNULLに変換 */
-    $RelationType = !empty($RelationType) ? $RelationType : null;
+    $RelationType = $RelationType === '' ? null : $RelationType;
     $Color = !empty($Color) ? $Color : null;
 
     if (empty($RelationId)) {
