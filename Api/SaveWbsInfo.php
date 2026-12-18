@@ -11,6 +11,7 @@
  */
 
 require_once __DIR__ . '/../Common/Database.php';
+require_once __DIR__ . '/../Common/WbsBundle.php';
 require_once __DIR__ . '/../Common/Logger.php';
 require_once __DIR__ . '/../Common/Response.php';
 require_once __DIR__ . '/../Common/Auth.php';
@@ -50,6 +51,8 @@ try {
 
     /** DB接続 */
     $Pdo = Database::GetConnection();
+    Database::BeginTransaction();
+    WbsBundle::Lock($Pdo, $WorkId);
 
     /* ==========================================================================
      * 権限判定（作成者・管理者のみ登録・更新可能）
@@ -123,7 +126,6 @@ try {
         }
     }
 
-    Database::BeginTransaction();
 
     if ($WbsId === null) {
         /** 新規登録：作品内の末尾に配置する */

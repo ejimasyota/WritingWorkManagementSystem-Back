@@ -9,6 +9,7 @@
  */
 
 require_once __DIR__ . '/../Common/Database.php';
+require_once __DIR__ . '/../Common/WbsBundle.php';
 require_once __DIR__ . '/../Common/Logger.php';
 require_once __DIR__ . '/../Common/Response.php';
 require_once __DIR__ . '/../Common/Auth.php';
@@ -43,6 +44,8 @@ try {
 
     /** DB接続 */
     $Pdo = Database::GetConnection();
+    Database::BeginTransaction();
+    WbsBundle::Lock($Pdo, $WorkId);
 
     /* ==========================================================================
      * 権限判定（作成者・管理者のみ削除可能）
@@ -63,7 +66,6 @@ try {
         Response::Error('WBSを削除する権限がありません', 403);
     }
 
-    Database::BeginTransaction();
 
     /** 削除対象のWBSが存在するか確認 */
     $CheckStmt = $Pdo->prepare("
