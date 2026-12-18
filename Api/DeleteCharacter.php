@@ -141,27 +141,15 @@ try {
     /* ---------------------------------------------
      * 9. 関連データ削除（相関図）
      * --------------------------------------------- */
-    // 1. 関連する関係線を先に削除（外部キー制約対応）
-    $DeleteRelLinesSql = "
-        DELETE FROM RelationInfo
-        WHERE workId = :workId AND (sourceObjId IN (
-            SELECT objId FROM RelationObjectInfo WHERE objType = 1 AND targetId = :charaId
-        ) OR targetObjId IN (
-            SELECT objId FROM RelationObjectInfo WHERE objType = 1 AND targetId = :charaId2
-        ))
-    ";
-    $DeleteRelLinesStmt = $Pdo->prepare($DeleteRelLinesSql);
-    $DeleteRelLinesStmt->execute([
-        ':workId' => $WorkId,
-        ':charaId' => $CharaId,
-        ':charaId2' => $CharaId
-    ]);
-    // 2. 相関図オブジェクトからも削除（objType=1:キャラクター）
-    $DeleteRelationSql = "DELETE FROM RelationObjectInfo WHERE objType = 1 AND targetId = :charaId";
-    // 3. ステートメント定義
-    $DeleteRelationStmt = $Pdo->prepare($DeleteRelationSql);
-    // 4. 実行
-    $DeleteRelationStmt->execute([':charaId' => $CharaId]);
+    // 影響する図の版を更新し、配置に接続された線は外部キーで削除する。
+    $Pdo->prepare("UPDATE RelationMapInfo m SET updateUser=:userId,
+        updateDate=GREATEST(CURRENT_TIMESTAMP(3),m.updateDate+INTERVAL '1 millisecond')
+        WHERE m.workId=:workId AND EXISTS (
+            SELECT 1 FROM RelationObjectInfo o WHERE o.relationMapId=m.relationMapId
+                AND o.objType=1 AND o.targetId=:charaId
+        )")->execute(['userId'=>$UserId, 'workId'=>$WorkId, 'charaId'=>$CharaId]);
+    $Pdo->prepare("DELETE FROM RelationObjectInfo WHERE workId=:workId AND objType=1 AND targetId=:charaId")
+        ->execute(['workId'=>$WorkId, 'charaId'=>$CharaId]);
 
     /* ---------------------------------------------
      * 10. 作品情報更新

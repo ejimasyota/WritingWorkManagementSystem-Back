@@ -147,7 +147,7 @@ try {
         'workinfo', 'createrlist', 'updatehistory', 'settinginfo',
         'calendarinfo', 'buildinfo', 'stageinfo', 'organizationinfo', 'classinfo',
         'teaminfo', 'raceinfo', 'powerinfo', 'weaponinfo', 'moveinfo',
-        'iteminfo', 'characterinfo', 'relationobjectinfo', 'relationinfo',
+        'iteminfo', 'characterinfo', 'relationmapinfo', 'relationobjectinfo', 'relationinfo',
         'timelineinfo', 'storyinfo', 'storyrows', 'plotinfo', 'plotrows', 'clueinfo', 'terminfo',
         'serifinfo', 'exchangeinfo', 'exchangerows',
         'conversationinfo', 'biographyinfo', 'scheduleinfo',

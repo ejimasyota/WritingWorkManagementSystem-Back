@@ -487,7 +487,7 @@ try {
         'workinfo', 'createrlist', 'updatehistory', 'settinginfo',
         'calendarinfo', 'buildinfo', 'stageinfo', 'organizationinfo', 'classinfo',
         'teaminfo', 'raceinfo', 'powerinfo', 'weaponinfo', 'moveinfo',
-        'iteminfo', 'characterinfo', 'relationobjectinfo', 'relationinfo',
+        'iteminfo', 'characterinfo', 'relationmapinfo', 'relationobjectinfo', 'relationinfo',
         'timelineinfo', 'storyinfo', 'storyrows', 'plotinfo', 'plotrows', 'clueinfo', 'terminfo',
         'serifinfo', 'exchangeinfo', 'exchangerows',
         'conversationinfo', 'biographyinfo', 'scheduleinfo',
@@ -588,6 +588,8 @@ try {
     }
 
     Database::BeginTransaction();
+    require_once __DIR__ . '/../Common/RelationMap.php';
+    RelationMap::PrepareLegacyBackup($Pdo, $Parsed, $WorkId, $UserId);
 
     foreach ($TargetTables as $TableName) {
         if (!isset($Parsed[$TableName])) {

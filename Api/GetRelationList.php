@@ -10,6 +10,9 @@ require_once __DIR__ . '/../Common/Response.php';
 require_once __DIR__ . '/../Common/Auth.php';
 require_once __DIR__ . '/../Common/RelationMaster.php';
 
+require_once __DIR__ . '/../Common/RelationMap.php';
+require_once __DIR__ . '/../Common/WorkDocumentAccess.php';
+
 // GETメソッドのみ許可
 if ($_SERVER['REQUEST_METHOD'] !== 'GET') {
     Response::Error('不正なリクエストです', 405);
@@ -33,10 +36,16 @@ try {
     /** DB接続 */
     $Pdo = Database::GetConnection();
 
+    if (($_GET['WorkId'] ?? null) !== $WorkId) Response::Error('現在の作品を確認してください',409);
+    WorkDocumentAccess::Check($Pdo,$WorkId,(string)$UserId,$IsAuthAdmin);
+    $MapId = (string)($_GET['RelationMapId'] ?? '');
+    $Pdo->beginTransaction();
+    $Map = RelationMap::Find($Pdo,$WorkId,$MapId,false);
+
     /** 相関図オブジェクト一覧を取得（キャラクター・グループボックス） */
     $ObjectSql = "
         SELECT
-            ro.objId AS \"ObjId\",
+            ro.objId::text AS \"ObjId\",
             ro.workId AS \"WorkId\",
             ro.objType AS \"ObjType\",
             ro.targetId AS \"TargetId\",
@@ -57,32 +66,32 @@ try {
         LEFT JOIN CharacterInfo c ON ro.targetId = c.charaId AND ro.objType = 1
         LEFT JOIN OrganizationInfo og ON ro.orgIdGrpName = og.orgId
         LEFT JOIN TeamInfo tg ON ro.teamIdGrpName = tg.teamId
-        WHERE ro.workId = :workId
+        WHERE ro.workId = :workId AND ro.relationMapId = :mapId
         ORDER BY ro.objType ASC, ro.objId ASC
     ";
 
     $ObjectStmt = $Pdo->prepare($ObjectSql);
-    $ObjectStmt->execute([':workId' => $WorkId]);
+    $ObjectStmt->execute([':workId' => $WorkId, ':mapId' => $MapId]);
     $ObjectList = $ObjectStmt->fetchAll();
 
     /** 相関関係・線一覧を取得 */
     $RelationSql = "
         SELECT
-            r.relationId AS \"RelationId\",
+            r.relationId::text AS \"RelationId\",
             r.workId AS \"WorkId\",
-            r.sourceObjId AS \"SourceObjId\",
-            r.targetObjId AS \"TargetObjId\",
+            r.sourceObjId::text AS \"SourceObjId\",
+            r.targetObjId::text AS \"TargetObjId\",
             r.lineType AS \"LineType\",
             r.relationType AS \"RelationType\",
             r.color AS \"Color\",
             r.updateDate AS \"UpdateDate\"
         FROM RelationInfo r
-        WHERE r.workId = :workId
+        WHERE r.workId = :workId AND r.relationMapId = :mapId
         ORDER BY r.relationId ASC
     ";
 
     $RelationStmt = $Pdo->prepare($RelationSql);
-    $RelationStmt->execute([':workId' => $WorkId]);
+    $RelationStmt->execute([':workId' => $WorkId, ':mapId' => $MapId]);
     $RelationList = $RelationStmt->fetchAll();
 
     /** キャラクターリスト取得（サイドバー用） */
@@ -100,16 +109,21 @@ try {
     $CharaStmt->execute([':workId' => $WorkId]);
     $CharacterList = $CharaStmt->fetchAll();
 
+    $Pdo->commit();
     Logger::Info($FunctionName, '一覧取得処理終了', $UserId);
 
     Response::Success([
+        'Map' => $Map,
         'RelationMasterList' => RelationMaster::Rows($Pdo, $WorkId),
         'ObjectList' => $ObjectList,
         'RelationList' => $RelationList,
         'CharacterList' => $CharacterList
     ]);
 
-} catch (Exception $E) {
+} catch (Throwable $E) {
+    if (isset($Pdo) && $Pdo->inTransaction()) $Pdo->rollBack();
+    if (in_array($E->getCode(),[403,409],true)) Response::Error($E->getMessage(),$E->getCode());
+    if ($E instanceof InvalidArgumentException) Response::Error($E->getMessage(),400);
     Logger::Error($FunctionName, '一覧取得処理エラー', $UserId, $E->getMessage());
     Response::Error('相関図データの取得に失敗しました');
 }
