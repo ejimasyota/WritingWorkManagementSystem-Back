@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/ExportFileName.php';
 /** 作品資料・ストーリー・プロットで共有するHTML出力処理。DB操作やレスポンス送信は行わない。 */
 final class HtmlDocument
 {
@@ -11,7 +12,7 @@ final class HtmlDocument
     /** 出力API共通のダウンロード形式へ変換する。 */
     public static function File(string $Html, string $FileName): array
     {
-        return ['FileData' => base64_encode($Html), 'FileName' => $FileName . '.html',
+        return ['FileData' => base64_encode($Html), 'FileName' => ExportFileName::Build($FileName, 'html'),
             'MimeType' => 'text/html; charset=UTF-8'];
     }
 
@@ -40,6 +41,6 @@ final class HtmlDocument
             $Content = $NewLine ? nl2br($Escape($Text), false) : $Escape(str_replace("\n", ' ', $Text));
             $Html .= '<section><h2>' . $Escape($Row['Heading']) . '</h2><p>' . $Content . '</p></section>';
         }
-        return self::File($Html . '</body></html>', $WorkTitle . '_' . $Name . '_' . $Kind);
+        return self::File($Html . '</body></html>', $Name);
     }
 }

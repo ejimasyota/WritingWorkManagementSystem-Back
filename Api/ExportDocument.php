@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/../Common/ExportFileName.php';
 /* ==========================================================
  * 作品資料Word出力
  * ----------------------------------------------------------
@@ -2268,7 +2269,7 @@ function ExportWordDocument(
     // 1. 帳票データを返却
     return [
         'FileData' => $Base64Content,
-        'FileName' => $WorkTitle . '_資料.docx',
+        'FileName' => ExportFileName::Build($WorkTitle, 'docx'),
         'MimeType' => 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
     ];
 }
@@ -2523,7 +2524,7 @@ function ExportStructuredDocument(
     // 19〜20. 作中用語・作品作成用メモ
     $Body .= $SimpleSection('Terms', '作中用語一覧', $ExportData->TermInfo, ['用語名'=>'!TermName','説明'=>'Description']);
     $Body .= $SimpleSection('WorkMemos', '作品作成用メモ一覧', $ExportData->WorkMemoInfo, ['タイトル'=>'!Title','内容'=>'Content'], ['ImgList','ImgPath']);
-    if ($Markdown) return MarkdownDocument::File($Body, $WorkTitle . '_資料');
+    if ($Markdown) return MarkdownDocument::File($Body, $WorkTitle);
 
     $SafeFont = $Escape($FontName);
     // 外部リソース不要のスタイルで、画面・モバイル・印刷に対応する
@@ -2655,7 +2656,7 @@ function ExportStructuredDocument(
      * 3. 戻り値返却
      * ------------------------------*/
     // 1. HTMLをBase64エンコードし、呼び出し元に返却
-    return HtmlDocument::File($Html, $WorkTitle . '_資料');
+    return HtmlDocument::File($Html, $WorkTitle);
 }
 
 /* ==========================================================

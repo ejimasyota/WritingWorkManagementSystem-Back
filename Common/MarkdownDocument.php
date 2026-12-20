@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/ExportFileName.php';
 
 /** 作品資料・ストーリー・プロットで共有するMarkdown出力処理。 */
 final class MarkdownDocument
@@ -43,7 +44,7 @@ final class MarkdownDocument
 
     public static function File(string $Markdown, string $FileName): array
     {
-        return ['FileData' => base64_encode(rtrim($Markdown) . "\n"), 'FileName' => $FileName . '.md',
+        return ['FileData' => base64_encode(rtrim($Markdown) . "\n"), 'FileName' => ExportFileName::Build($FileName, 'md'),
             'MimeType' => 'text/markdown; charset=UTF-8'];
     }
 
@@ -57,6 +58,6 @@ final class MarkdownDocument
         $Markdown .= $Rows
             ? self::Table(['行', '内容'], array_map(static fn(array $Row): array => [$Row['Heading'], $Row['Content']], $Rows), $NewLine)
             : "データがありません\n";
-        return self::File($Markdown, $WorkTitle . '_' . $Name . '_' . $Kind);
+        return self::File($Markdown, $Name);
     }
 }

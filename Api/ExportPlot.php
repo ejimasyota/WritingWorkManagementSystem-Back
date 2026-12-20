@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/../Common/ExportFileName.php';
 require_once __DIR__ . '/../vendor/autoload.php';
 require_once __DIR__ . '/../Common/Database.php';
 require_once __DIR__ . '/../Common/HtmlDocument.php';
@@ -140,7 +141,7 @@ try {
     unlink($tempFile);
     @unlink($tempBase);
 
-    $fileName = $WorkTitle . '_' . $PlotName . '_プロット.docx';
+    $fileName = ExportFileName::Build($PlotName, 'docx');
 
     Logger::Info($FunctionName, 'Word出力処理終了', $UserId);
 
