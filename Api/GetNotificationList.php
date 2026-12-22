@@ -5,7 +5,7 @@
  *
  * ベルアイコン押下時に開くパネルで表示する詳細リストを、2種別まとめて返す。
  *  - 001 システム通知: notificationId / title / message / registDate の一覧
- *  - 002 作品更新通知: 作品ごとの未読更新件数（作品名 + 件数）
+ *  - 002 作品更新通知: 未読履歴ごとの作品名・画面・操作
  *
  * ※ タスク期限通知は廃止した。他の通知が「登録・更新」を契機とするのに対し、
  *    期限到来は日付の経過が契機となり、既読の考え方も異なるため、
@@ -55,18 +55,20 @@ try {
     }, $SysStmt->fetchAll());
 
     /* --------------------------------------------------
-     * 002 作品更新通知（作品別に件数集計）
+     * 002 作品更新通知（履歴単位）
      * -------------------------------------------------- */
     $UpdStmt = $Pdo->prepare("
-        SELECT h.workId, w.workTitle, COUNT(*) AS cnt, MAX(h.registDate) AS latestdate
+        SELECT h.workId, w.workTitle, h.historyId, h.functionName, h.operation, h.registDate
         FROM UpdateHistory h
         JOIN CreaterList c ON c.workId = h.workId AND c.userId = :userId1
         JOIN WorkInfo w    ON w.workId = h.workId
         LEFT JOIN WorkReadState r ON r.workId = h.workId AND r.userId = :userId2
-        WHERE h.registDate > COALESCE(r.lastReadDate, c.registDate)
+        WHERE h.registDate > GREATEST(r.lastReadDate, c.registDate)
+          AND c.userLockFlg IS NOT TRUE AND w.projectLockFlg IS NOT TRUE
+          AND NOT EXISTS (SELECT 1 FROM WorkNotificationRead seen
+                          WHERE seen.userId = c.userId AND seen.historyId = h.historyId)
           AND (h.registUser IS NULL OR h.registUser <> :userId3)
-        GROUP BY h.workId, w.workTitle
-        ORDER BY MAX(h.registDate) DESC
+        ORDER BY h.registDate DESC, h.historyId DESC
         LIMIT 100
     ");
     $UpdStmt->execute([
@@ -78,8 +80,10 @@ try {
         return [
             'WorkId'     => $R['workid'],
             'WorkTitle'  => $R['worktitle'],
-            'Count'      => (int)$R['cnt'],
-            'LatestDate' => $R['latestdate'],
+            'HistoryId' => (string)$R['historyid'],
+            'FunctionName' => $R['functionname'],
+            'Operation' => $R['operation'],
+            'RegistDate' => $R['registdate'],
         ];
     }, $UpdStmt->fetchAll());
 
@@ -104,8 +108,12 @@ try {
             SELECT COUNT(*) AS cnt
             FROM UpdateHistory h
             JOIN CreaterList c ON c.workId = h.workId AND c.userId = :userId3
+            JOIN WorkInfo w ON w.workId = h.workId
             LEFT JOIN WorkReadState r ON r.workId = h.workId AND r.userId = :userId4
-            WHERE h.registDate > COALESCE(r.lastReadDate, c.registDate)
+            WHERE h.registDate > GREATEST(r.lastReadDate, c.registDate)
+              AND c.userLockFlg IS NOT TRUE AND w.projectLockFlg IS NOT TRUE
+              AND NOT EXISTS (SELECT 1 FROM WorkNotificationRead seen
+                              WHERE seen.userId = c.userId AND seen.historyId = h.historyId)
               AND (h.registUser IS NULL OR h.registUser <> :userId5)
         )
         SELECT

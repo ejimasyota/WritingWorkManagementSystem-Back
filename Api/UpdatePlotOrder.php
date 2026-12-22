@@ -111,6 +111,16 @@ try {
         Response::ConflictError();
     }
 
+    // 旧並べ替えAPIで区分を変更した場合も、保存後の実際の件数を検証する。
+    require_once __DIR__ . '/../Common/NarrativeBundle.php';
+    $Overflow = $Pdo->prepare('SELECT 1 FROM PlotRows WHERE plotId=:id AND structureType BETWEEN 1 AND 4
+        GROUP BY structureType HAVING COUNT(*) > :limit');
+    $Overflow->execute([':id'=>$PlotId, ':limit'=>NarrativeBundle::LIMITS['Plot']]);
+    if ($Overflow->fetchColumn()) {
+        Database::Rollback();
+        Response::Error('各区分は50行まで登録できます');
+    }
+
     $NewUpdateDate = $UpdatePlotResult['updatedate'];
 
     $UpdateWorkSql = "

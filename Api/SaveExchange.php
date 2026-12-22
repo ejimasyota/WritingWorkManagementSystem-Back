@@ -14,6 +14,7 @@ require_once __DIR__ . '/../Common/Database.php';
 require_once __DIR__ . '/../Common/Logger.php';
 require_once __DIR__ . '/../Common/Response.php';
 require_once __DIR__ . '/../Common/Auth.php';
+require_once __DIR__ . '/../Common/NarrativeBundle.php';
 // 更新履歴 詳細メッセージ生成
 require_once __DIR__ . '/../Common/HistoryDetail.php';
 
@@ -42,7 +43,6 @@ try {
     if ($Mode === 'bundle') {
         $UserId = $AuthUserId;
         Logger::Info('掛け合い', '一括保存処理開始', (string)$UserId);
-        require_once __DIR__ . '/../Common/NarrativeBundle.php';
         $Pdo = Database::GetConnection();
         try {
             WorkDocumentAccess::Check($Pdo, (string)$AuthWorkId, (string)$AuthUserId, $IsAuthAdmin, true);
@@ -244,9 +244,14 @@ try {
 
         if (empty($ExchangeRowId)) {
             /* ---------- 新規登録 ---------- */
-            $MaxIndexStmt = $Pdo->prepare("SELECT COALESCE(MAX(indexNum), 0) AS currentMax FROM ExchangeRows WHERE exchangeId = :exchangeId");
+            $MaxIndexStmt = $Pdo->prepare("SELECT COUNT(*) AS rowcount, COALESCE(MAX(indexNum), 0) AS currentMax FROM ExchangeRows WHERE exchangeId = :exchangeId");
             $MaxIndexStmt->execute([':exchangeId' => $ExchangeId]);
-            $CurrentMaxIndex = (int)$MaxIndexStmt->fetch()['currentmax'];
+            $MaxIndexResult = $MaxIndexStmt->fetch();
+            if ((int)$MaxIndexResult['rowcount'] >= NarrativeBundle::LIMITS['Exchange']) {
+                Database::Rollback();
+                Response::Error('登録できる行数の上限に達しています');
+            }
+            $CurrentMaxIndex = (int)$MaxIndexResult['currentmax'];
 
             if ($IndexNum === null) {
                 $InsertIndexNum = $CurrentMaxIndex + 1;

@@ -7,6 +7,8 @@ require_once __DIR__ . '/SpeakerPreset.php';
  */
 final class NarrativeBundle
 {
+    public const LIMITS = ['Story'=>9999, 'Plot'=>50, 'Exchange'=>100];
+
     public static function Kind(string $Kind): string
     {
         if (!in_array($Kind, ['Story','Plot','Exchange'], true)) throw new InvalidArgumentException('区分が不正です');
@@ -14,7 +16,7 @@ final class NarrativeBundle
     }
     public static function Normalize(string $Kind, array $Input): array
     {
-        self::Kind($Kind);
+        $Limit = self::LIMITS[self::Kind($Kind)];
         $Name = trim((string)($Input[$Kind.'Name'] ?? ''));
         if ($Name === '' || mb_strlen($Name) > 100) throw new InvalidArgumentException('名称は1～100文字で入力してください');
         if (!isset($Input['Rows']) || !is_array($Input['Rows']) || !isset($Input['RowsSnapshot']) || !is_array($Input['RowsSnapshot'])) throw new InvalidArgumentException('明細の保存情報が不正です');
@@ -79,6 +81,9 @@ final class NarrativeBundle
                 }
             }
             $Indexes[$Group] = ($Indexes[$Group] ?? 0) + 1;
+            if (($Kind !== 'Plot' || $Group !== 0) && $Indexes[$Group] > $Limit) {
+                throw new InvalidArgumentException("登録できる行数は{$Limit}行までです");
+            }
             $Values['IndexNum'] = $Indexes[$Group];
             $Rows[] = $Values;
         }

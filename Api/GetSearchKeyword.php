@@ -5,6 +5,7 @@
  *
  * 入力(POST JSON):
  *   - WorkId: 作品ID (必須)
+ *   - CaseSensitive: 大文字小文字を区別する場合はtrue
  *   - Keyword: 検索キーワード (必須、空白不可)
  *   - MenuIds: 検索対象画面IDの配列 (必須、1件以上)
  *
@@ -54,7 +55,9 @@ try {
         Response::Error('指定された画面が画面定義に存在しません');
     }
 
-    // ILIKE 用ワイルドカードのエスケープ
+    $CaseSensitive = !empty($Input['CaseSensitive']);
+    $Operator = $CaseSensitive ? 'LIKE' : 'ILIKE';
+    // LIKE 用ワイルドカードのエスケープ
     // ESCAPE 文字には '/' を採用（SQL リテラルでの再エスケープ不要のため）
     // 順序重要: '/' を先に置換しないと、'/%' などのエスケープ後文字列がさらに変換されてしまう
     $EscapedKeyword = str_replace(['/', '%', '_'], ['//', '/%', '/_'], $Keyword);
@@ -95,7 +98,7 @@ try {
                 continue;
             }
 
-            // 列名検証 + ILIKE 条件構築
+            // 列名検証と検索条件の構築
             $ColumnWhere = [];
             $ValidColumns = [];
             foreach ($SearchableColumns as $Col) {
@@ -113,7 +116,7 @@ try {
                     'EntryEntity' => $EntryEntity,
                     'EntryKey' => $EntryKey,
                 ];
-                $ColumnWhere[] = "t.$ColName ILIKE :keyword ESCAPE '/'";
+                $ColumnWhere[] = "t.$ColName $Operator :keyword ESCAPE '/'";
             }
             if (empty($ColumnWhere)) {
                 continue;
@@ -171,8 +174,8 @@ try {
                     if ($Vc['EntryEntity'] !== '' && $Vc['EntryKey'] !== '') {
                         $CellValue = implode("\n", EntryTable::FormatLines($Vc['EntryEntity'], $Vc['EntryKey'], $CellValue));
                     }
-                    // 大文字小文字を無視した部分一致を再確認
-                    if ($CellValue === '' || stripos($CellValue, $Keyword) === false) {
+                    // 表示用に整形した文字列も同じ条件で再確認
+                    if ($CellValue === '' || ($CaseSensitive ? strpos($CellValue, $Keyword) : stripos($CellValue, $Keyword)) === false) {
                         continue;
                     }
                     $Results[] = [

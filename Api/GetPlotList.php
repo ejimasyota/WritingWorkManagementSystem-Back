@@ -9,8 +9,6 @@ require_once __DIR__ . '/../Common/Logger.php';
 require_once __DIR__ . '/../Common/Response.php';
 require_once __DIR__ . '/../Common/Auth.php';
 require_once __DIR__ . '/../Common/ListNameSearch.php';
-// テンプレートマスタ参照（「テンプレートから作成」ボタンの表示可否の判定）
-require_once __DIR__ . '/../Common/TemplateMaster.php';
 
 // GETメソッドのみ許可
 if ($_SERVER['REQUEST_METHOD'] !== 'GET') {
@@ -119,10 +117,6 @@ try {
         'PlotList' => $PlotList,
         'SelectedPlot' => $SelectedPlot,
         'PlotRowList' => $PlotRowList,
-        /* 作品のジャンルに対応するテンプレートが無い場合、
-         * プロット作成ダイアログの「テンプレートから作成」は表示しない */
-        'TemplateRows' => TemplateMaster::ParseRows(TemplateMaster::GetTemplateText($Pdo, $WorkId, TemplateMaster::DIVISION_PLOT)),
-        'HasTemplate' => TemplateMaster::Exists($Pdo, $WorkId, TemplateMaster::DIVISION_PLOT),
         'TotalCount' => count($PlotList)
     ]);
 

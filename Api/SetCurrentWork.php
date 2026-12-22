@@ -68,6 +68,18 @@ try {
         Response::Error('この作品は凍結されています', 403);
     }
 
+    // 通知からの移動だけ、権限と作品を照合した後に対象履歴を既読化する。
+    if (isset($Input['HistoryId'])) {
+        $Read = $Db->prepare('
+            INSERT INTO WorkNotificationRead (userId, historyId)
+            SELECT c.userId, h.historyId FROM UpdateHistory h
+            JOIN CreaterList c ON c.workId = h.workId
+            WHERE h.historyId = :history AND h.workId = :work AND c.userId = :user
+            ON CONFLICT DO NOTHING
+        ');
+        $Read->execute([':history'=>$Input['HistoryId'], ':work'=>$WorkId, ':user'=>$UserId]);
+    }
+
     /** セッションに保存 */
     $_SESSION['CurrentWorkId'] = $WorkId;
 

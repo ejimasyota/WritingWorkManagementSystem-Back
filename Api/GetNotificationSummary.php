@@ -7,7 +7,7 @@
  *  - 001 システム通知: SystemNotification のうち、UserInfo.notificationBaseDate 以降かつ
  *                     期限切れでなく、当ユーザーが Dismiss していないもの
  *  - 002 作品更新通知: UpdateHistory のうち、当ユーザーの WorkReadState.lastReadDate
- *                     （未登録なら CreaterList.registDate）以降かつ本人操作以外
+ *                     と CreaterList.registDate の遅い方より後かつ本人操作以外
  *
  * ※ タスク期限通知は廃止した（GetNotificationList.php の説明を参照）。
  *
@@ -46,8 +46,12 @@ try {
             SELECT COUNT(*) AS cnt
             FROM UpdateHistory h
             JOIN CreaterList c ON c.workId = h.workId AND c.userId = :userId3
+            JOIN WorkInfo w ON w.workId = h.workId
             LEFT JOIN WorkReadState r ON r.workId = h.workId AND r.userId = :userId4
-            WHERE h.registDate > COALESCE(r.lastReadDate, c.registDate)
+            WHERE h.registDate > GREATEST(r.lastReadDate, c.registDate)
+              AND c.userLockFlg IS NOT TRUE AND w.projectLockFlg IS NOT TRUE
+              AND NOT EXISTS (SELECT 1 FROM WorkNotificationRead seen
+                              WHERE seen.userId = c.userId AND seen.historyId = h.historyId)
               AND (h.registUser IS NULL OR h.registUser <> :userId5)
         )
         SELECT

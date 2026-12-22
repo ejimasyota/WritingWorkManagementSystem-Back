@@ -94,6 +94,11 @@ try {
     ");
     $SourceRowsStmt->execute([':plotId' => $PlotId]);
     $SourceRows = $SourceRowsStmt->fetchAll();
+    require_once __DIR__ . '/../Common/NarrativeBundle.php';
+    if (max([0, ...array_values(array_count_values(array_column($SourceRows, 'structuretype')))]) > NarrativeBundle::LIMITS['Plot']) {
+        Database::Rollback();
+        Response::Error('コピー元の行数が登録上限を超えています');
+    }
 
     if (!empty($SourceRows)) {
         $InsertRowStmt = $Pdo->prepare("

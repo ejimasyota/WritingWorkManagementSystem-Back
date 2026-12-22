@@ -8,12 +8,11 @@ require_once __DIR__ . '/../Common/Database.php';
 require_once __DIR__ . '/../Common/Logger.php';
 require_once __DIR__ . '/../Common/Response.php';
 require_once __DIR__ . '/../Common/Auth.php';
+require_once __DIR__ . '/../Common/NarrativeBundle.php';
 // 更新履歴 詳細メッセージ生成
 require_once __DIR__ . '/../Common/HistoryDetail.php';
 // コード区分値 → 名称変換
 require_once __DIR__ . '/../Common/CodeLabel.php';
-// テンプレートマスタ参照（テンプレートから作成）
-require_once __DIR__ . '/../Common/TemplateMaster.php';
 
 // POSTメソッドのみ許可
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
@@ -34,7 +33,6 @@ try {
     if ($Mode === 'bundle') {
         $UserId = $AuthUserId;
         Logger::Info('プロット作成', '一括保存処理開始', (string)$UserId);
-        require_once __DIR__ . '/../Common/NarrativeBundle.php';
         $Pdo = Database::GetConnection();
         try {
             WorkDocumentAccess::Check($Pdo, (string)$AuthWorkId, (string)$AuthUserId, $IsAuthAdmin, true);
@@ -106,18 +104,6 @@ try {
             // 更新履歴の詳細メッセージを生成（登録）
             $Detail = HistoryDetail::Register($PlotName, $Input, $Labels);
 
-            /* テンプレートから作成
-             *   作成時点で行として複写するため、以後テンプレートマスタが
-             *   更新・削除されても作成済みのプロットは影響を受けない。
-             *   プロットの登録と同一トランザクションで行い、
-             *   行だけが登録されない中途半端な状態を作らない。 */
-            if (!empty($Input['ApplyTemplate'])) {
-                $AppliedRowCount = TemplateMaster::ApplyPlotRows($Pdo, $WorkId, $NewPlotId, $UserId);
-                if ($AppliedRowCount === 0) {
-                    Database::Rollback();
-                    Response::Error('作品のジャンルに対応するテンプレートが登録されていません');
-                }
-            }
         } else {
             // 差分履歴用：更新前のプロット名を取得
             $OldRowStmt = $Pdo->prepare("SELECT plotName FROM PlotInfo WHERE plotId = :plotId AND workId = :workId");
@@ -171,7 +157,7 @@ try {
             Response::Error('対象のプロットが見つかりません', 403);
         }
 
-        if (!isset($StructureType) || $StructureType === '' || (int)$StructureType === 0) {
+        if (!in_array((int)$StructureType, [1,2,3,4], true)) {
             Response::Error('起承転結を選択してください');
         }
         if (trim($Content) === '') {
@@ -181,11 +167,18 @@ try {
         $Content = trim($Content);
         $StructureType = (int)$StructureType;
 
-        if (empty($PlotRowId)) {
-            // 並び順の同時実行競合を防ぐため、plotIdでアドバイザリロックを取得
-            $LockStmt = $Pdo->prepare("SELECT pg_advisory_xact_lock(1002, hashtext(:plotId))");
-            $LockStmt->execute([':plotId' => (string)$PlotId]);
+        // 区分変更と新規登録を同じロック内で判定する。編集中の行は件数に含めない。
+        $LockStmt = $Pdo->prepare("SELECT pg_advisory_xact_lock(1002, hashtext(:plotId))");
+        $LockStmt->execute([':plotId' => (string)$PlotId]);
+        $Count = $Pdo->prepare('SELECT COUNT(*) FROM PlotRows
+            WHERE plotId=:id AND structureType=:group AND plotRowId<>:row');
+        $Count->execute([':id'=>$PlotId, ':group'=>$StructureType, ':row'=>$PlotRowId ?: 0]);
+        if ($Count->fetchColumn() >= NarrativeBundle::LIMITS['Plot']) {
+            Database::Rollback();
+            Response::Error('各区分は50行まで登録できます');
+        }
 
+        if (empty($PlotRowId)) {
             $AllRowsStmt = $Pdo->prepare("
                 SELECT plotRowId, structureType
                 FROM PlotRows

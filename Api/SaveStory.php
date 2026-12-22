@@ -8,12 +8,11 @@ require_once __DIR__ . '/../Common/Database.php';
 require_once __DIR__ . '/../Common/Logger.php';
 require_once __DIR__ . '/../Common/Response.php';
 require_once __DIR__ . '/../Common/Auth.php';
+require_once __DIR__ . '/../Common/NarrativeBundle.php';
 // 更新履歴 詳細メッセージ生成
 require_once __DIR__ . '/../Common/HistoryDetail.php';
 // コード区分値 → 名称変換
 require_once __DIR__ . '/../Common/CodeLabel.php';
-// テンプレートマスタ参照（テンプレートから作成）
-require_once __DIR__ . '/../Common/TemplateMaster.php';
 
 // POSTメソッドのみ許可
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
@@ -42,7 +41,6 @@ try {
     if ($Mode === 'bundle') {
         $UserId = $AuthUserId;
         Logger::Info('ストーリー作成', '一括保存処理開始', (string)$UserId);
-        require_once __DIR__ . '/../Common/NarrativeBundle.php';
         $Pdo = Database::GetConnection();
         try {
             WorkDocumentAccess::Check($Pdo, (string)$AuthWorkId, (string)$AuthUserId, $IsAuthAdmin, true);
@@ -146,18 +144,6 @@ try {
             // 更新履歴の詳細メッセージを生成（登録）
             $Detail = HistoryDetail::Register($StoryName, $Input, $Labels);
 
-            /* テンプレートから作成
-             *   作成時点で行として複写するため、以後テンプレートマスタが
-             *   更新・削除されても作成済みのストーリーは影響を受けない。
-             *   ストーリーの登録と同一トランザクションで行い、
-             *   行だけが登録されない中途半端な状態を作らない。 */
-            if (!empty($Input['ApplyTemplate'])) {
-                $AppliedRowCount = TemplateMaster::ApplyStoryRows($Pdo, $WorkId, $NewStoryId, $UserId);
-                if ($AppliedRowCount === 0) {
-                    Database::Rollback();
-                    Response::Error('作品のジャンルに対応するテンプレートが登録されていません');
-                }
-            }
         } else {
             // 差分履歴用：更新前の表示値を取得（FKのプロットは名称へ解決）
             $OldRowStmt = $Pdo->prepare("
@@ -274,10 +260,14 @@ try {
             $LockStmt = $Pdo->prepare("SELECT pg_advisory_xact_lock(1001, hashtext(:storyId))");
             $LockStmt->execute([':storyId' => (string)$StoryId]);
 
-            $MaxIndexSql = "SELECT COALESCE(MAX(indexNum), 0) AS currentMax FROM StoryRows WHERE storyId = :storyId";
+            $MaxIndexSql = "SELECT COUNT(*) AS rowcount, COALESCE(MAX(indexNum), 0) AS currentMax FROM StoryRows WHERE storyId = :storyId";
             $MaxIndexStmt = $Pdo->prepare($MaxIndexSql);
             $MaxIndexStmt->execute([':storyId' => $StoryId]);
             $MaxIndexResult = $MaxIndexStmt->fetch();
+            if ((int)$MaxIndexResult['rowcount'] >= NarrativeBundle::LIMITS['Story']) {
+                Database::Rollback();
+                Response::Error('登録できる行数の上限に達しています');
+            }
             $CurrentMaxIndex = (int)$MaxIndexResult['currentmax'];
 
             if ($IndexNum === null) {
