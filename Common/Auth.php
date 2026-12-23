@@ -41,6 +41,19 @@ if (!isset($_SESSION['UserId'])) {
     Response::Error('認証が必要です', 401);
 }
 
+// アドレス再利用時にも旧セッションで別アカウントを操作させない。
+try {
+    $VersionCheck = Database::GetConnection()->prepare('SELECT authversion FROM userinfo WHERE userid=?');
+    $VersionCheck->execute([$_SESSION['UserId']]);
+    if (!isset($_SESSION['AuthVersion']) || $VersionCheck->fetchColumn() !== $_SESSION['AuthVersion']) {
+        $_SESSION = [];
+        session_destroy();
+        Response::Error('再度ログインしてください', 401);
+    }
+} catch (Throwable $error) {
+    Response::Error('認証状態を確認できません', 503);
+}
+
 // 無操作タイムアウトチェック
 if (isset($_SESSION['LastActivity']) && (time() - $_SESSION['LastActivity']) > SESSION_TIMEOUT_SEC) {
     // セッションを破棄

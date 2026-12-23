@@ -26,7 +26,8 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
 
 $FunctionName = 'ログイン';
 $Input = Response::GetJsonInput();
-$UserId = $Input['UserId'] ?? '';
+require_once __DIR__.'/../Common/EmailAuth.php';
+$UserId = EmailAuth::address($Input['UserId'] ?? null, true);
 $Password = $Input['Password'] ?? '';
 
 /**
@@ -74,7 +75,7 @@ try {
     $Stmt = $Db->prepare('
         SELECT
             userId,
-            passwordHash,
+            authversion, passwordHash,
             accountLockFlg,
             tryLoginCount,
             loginLockDate,
@@ -182,6 +183,7 @@ try {
     // 前のセッション情報をクリアしてから登録（管理者フラグの引き継ぎ防止）
     $_SESSION = [];
     $_SESSION['UserId'] = $UserId;
+    $_SESSION['AuthVersion'] = $User['authversion'];
     $_SESSION['LastActivity'] = time();
 
     // 管理者チェック
