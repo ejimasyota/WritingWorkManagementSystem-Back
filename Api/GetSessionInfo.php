@@ -10,7 +10,7 @@
 require_once __DIR__ . '/../Common/Database.php';
 require_once __DIR__ . '/../Common/Logger.php';
 require_once __DIR__ . '/../Common/Response.php';
-require_once __DIR__ . '/../Common/Auth.php';
+require_once __DIR__ . '/../Common/SessionAuth.php';
 
 // GETメソッドのみ許可
 if ($_SERVER['REQUEST_METHOD'] !== 'GET') {
